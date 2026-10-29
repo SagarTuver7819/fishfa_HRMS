@@ -60,4 +60,6 @@ $masterListUrl = app_url($masterBase . '/index.php');
 $masterAddUrl  = app_url($masterBase . '/edit.php');
 $masterSaveUrl = app_url($masterBase . '/save.php');
 $masterAjaxUrl = app_url($masterBase . '/ajax_list.php');
+$masterImportUrl = app_url($masterBase . '/import.php');
+$masterImportSampleUrl = app_url($masterBase . '/import_sample.php');
 $mastersHubUrl = app_url('masters/index.php');

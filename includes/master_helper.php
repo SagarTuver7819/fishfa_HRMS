@@ -997,3 +997,348 @@ function holidayDateMapForWindow($conn, $windowFrom, $windowTo, $departmentId = 
     return $set;
 }
 
+/**
+ * Excel/CSV header name for a master field (FK fields use friendly names)
+ */
+function masterImportHeaderName(array $field)
+{
+    $name = (string) ($field['name'] ?? '');
+    if ($name === 'department_id') {
+        return 'department';
+    }
+    if ($name === 'state_id') {
+        return 'state';
+    }
+    return $name;
+}
+
+/**
+ * Ordered import headers for a master (matches form fields)
+ */
+function masterImportHeaders(array $config)
+{
+    $headers = [];
+    foreach ($config['fields'] as $field) {
+        $headers[] = masterImportHeaderName($field);
+    }
+    return $headers;
+}
+
+/**
+ * Read a cell from an import row by one or more header keys
+ */
+function masterImportGet(array $row, $keys)
+{
+    foreach ((array) $keys as $key) {
+        $key = strtolower(str_replace([' ', '-'], '_', (string) $key));
+        if (array_key_exists($key, $row) && trim((string) $row[$key]) !== '') {
+            return trim((string) $row[$key]);
+        }
+    }
+    return '';
+}
+
+/**
+ * Resolve department id from name or numeric id
+ */
+function masterImportFindDepartmentId($conn, $value, $allowAll = false)
+{
+    $raw = trim((string) $value);
+    if ($raw === '') {
+        return $allowAll ? 0 : null;
+    }
+    if ($allowAll && (strcasecmp($raw, 'All Departments') === 0 || $raw === '0')) {
+        return 0;
+    }
+    if (ctype_digit($raw)) {
+        return (int) $raw;
+    }
+    $stmt = $conn->prepare(
+        "SELECT id FROM departments
+         WHERE status = 1 AND UPPER(TRIM(department_name)) = UPPER(TRIM(?))
+         LIMIT 1"
+    );
+    if (!$stmt) {
+        return null;
+    }
+    $stmt->bind_param('s', $raw);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? (int) $row['id'] : null;
+}
+
+/**
+ * Resolve assigned state id from name or numeric id
+ */
+function masterImportFindStateId($conn, $value)
+{
+    $raw = trim((string) $value);
+    if ($raw === '') {
+        return null;
+    }
+    if (ctype_digit($raw)) {
+        return (int) $raw;
+    }
+    $stmt = $conn->prepare(
+        "SELECT id FROM assigned_states
+         WHERE status = 1 AND UPPER(TRIM(name)) = UPPER(TRIM(?))
+         LIMIT 1"
+    );
+    if (!$stmt) {
+        return null;
+    }
+    $stmt->bind_param('s', $raw);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? (int) $row['id'] : null;
+}
+
+/**
+ * Match select option by key or label (case-insensitive)
+ */
+function masterImportMatchSelect(array $field, $raw)
+{
+    $raw = trim((string) $raw);
+    if ($raw === '') {
+        return array_key_exists('default', $field) ? (string) $field['default'] : '';
+    }
+    $options = $field['options'] ?? [];
+    if (array_key_exists($raw, $options)) {
+        return $raw;
+    }
+    foreach ($options as $key => $label) {
+        if (strcasecmp((string) $key, $raw) === 0 || strcasecmp((string) $label, $raw) === 0) {
+            return (string) $key;
+        }
+    }
+    return $raw;
+}
+
+/**
+ * Build one master row data array from spreadsheet row
+ * @return array{ok:bool,data?:array,error?:string}
+ */
+function masterImportBuildRowData($conn, array $config, array $row)
+{
+    $data = [];
+    $isHoliday = (($config['key'] ?? '') === 'holidays');
+
+    foreach ($config['fields'] as $field) {
+        $name = $field['name'];
+        $header = masterImportHeaderName($field);
+        $raw = masterImportGet($row, [$header, $name, $field['label'] ?? '']);
+
+        if ($name === 'department_id') {
+            $deptId = masterImportFindDepartmentId($conn, $raw, $isHoliday);
+            if ($deptId === null) {
+                return ['ok' => false, 'error' => 'Department missing/invalid.'];
+            }
+            if (!$isHoliday && $deptId <= 0) {
+                return ['ok' => false, 'error' => 'Department is required.'];
+            }
+            $data[$name] = $deptId;
+            continue;
+        }
+
+        if ($name === 'state_id') {
+            $stateId = masterImportFindStateId($conn, $raw);
+            if ($stateId === null || $stateId <= 0) {
+                return ['ok' => false, 'error' => 'State missing/invalid.'];
+            }
+            $data[$name] = $stateId;
+            continue;
+        }
+
+        $type = $field['type'] ?? 'text';
+        if ($type === 'select') {
+            $data[$name] = masterImportMatchSelect($field, $raw);
+        } elseif ($type === 'number') {
+            if ($raw === '') {
+                $data[$name] = isset($field['default']) ? $field['default'] : 0;
+            } else {
+                $clean = str_replace(',', '', $raw);
+                $data[$name] = (strpos((string) ($field['step'] ?? ''), '.') !== false)
+                    ? (float) $clean
+                    : (int) $clean;
+            }
+        } elseif ($type === 'date') {
+            $data[$name] = ($raw === '') ? null : parseDateInput($raw);
+        } elseif ($type === 'time') {
+            $data[$name] = ($raw === '') ? null : $raw;
+        } else {
+            if ($raw === '' && array_key_exists('default', $field)) {
+                $data[$name] = $field['default'];
+            } else {
+                $data[$name] = $raw;
+            }
+        }
+    }
+
+    $error = validateMasterData($config, $data);
+    if ($error !== '') {
+        return ['ok' => false, 'error' => $error];
+    }
+    return ['ok' => true, 'data' => $data];
+}
+
+/**
+ * Check duplicate by name_field (active rows)
+ */
+function masterImportNameExists($conn, array $config, $nameValue)
+{
+    $table = preg_replace('/[^a-z0-9_]/', '', $config['table']);
+    $nameField = preg_replace('/[^a-z0-9_]/', '', $config['name_field']);
+    $nameValue = trim((string) $nameValue);
+    if ($nameValue === '') {
+        return false;
+    }
+    $sql = "SELECT id FROM `{$table}`
+            WHERE status = 1 AND UPPER(TRIM(`{$nameField}`)) = UPPER(TRIM(?))
+            LIMIT 1";
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        return false;
+    }
+    $stmt->bind_param('s', $nameValue);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return (bool) $row;
+}
+
+/**
+ * Import master rows from CSV / XLS / XLSX
+ * @return array{success:int,skipped:int,errors:int,error_log:string[]}
+ */
+function masterImportFile(array $config, $filePath, $originalName)
+{
+    require_once __DIR__ . '/attendance_helper.php';
+
+    $conn = getDBConnection();
+    ensureMasterTables($conn);
+
+    $ext = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
+    $rows = attendanceReadSpreadsheet($filePath, $ext);
+
+    $success = 0;
+    $skipped = 0;
+    $errors = 0;
+    $errorLog = [];
+    $lineNo = 1;
+    $nameField = $config['name_field'];
+
+    foreach ($rows as $row) {
+        $lineNo++;
+        $filled = count(array_filter($row, static function ($v) {
+            return trim((string) $v) !== '';
+        }));
+        if ($filled === 0) {
+            continue;
+        }
+
+        $built = masterImportBuildRowData($conn, $config, $row);
+        if (!$built['ok']) {
+            $errors++;
+            $errorLog[] = "Row {$lineNo}: " . $built['error'];
+            continue;
+        }
+
+        $data = $built['data'];
+        $label = trim((string) ($data[$nameField] ?? ''));
+        if ($label !== '' && masterImportNameExists($conn, $config, $label)) {
+            $skipped++;
+            $errorLog[] = "Row {$lineNo}: \"{$label}\" already exists — skipped.";
+            continue;
+        }
+
+        // saveMasterRow opens its own connection
+        $result = saveMasterRow($config, $data, 0);
+        if (!$result['ok']) {
+            $errors++;
+            $errorLog[] = "Row {$lineNo}: Save failed" .
+                (!empty($result['error']) ? (' — ' . $result['error']) : '') . '.';
+            continue;
+        }
+        $success++;
+    }
+
+    $conn->close();
+    return [
+        'success' => $success,
+        'skipped' => $skipped,
+        'errors' => $errors,
+        'error_log' => $errorLog,
+    ];
+}
+
+/**
+ * Sample cell value for import template
+ */
+function masterImportSampleValue(array $field, array $config)
+{
+    $name = $field['name'];
+    $type = $field['type'] ?? 'text';
+    $key = $config['key'] ?? '';
+
+    if ($name === 'department_id') {
+        return ($key === 'holidays') ? 'All Departments' : 'ADMINISTRATION';
+    }
+    if ($name === 'state_id') {
+        return 'Gujarat';
+    }
+    if ($type === 'select') {
+        $options = $field['options'] ?? [];
+        if (array_key_exists('default', $field) && $field['default'] !== '') {
+            return (string) $field['default'];
+        }
+        foreach ($options as $optKey => $label) {
+            if ((string) $optKey === '') {
+                continue;
+            }
+            return (string) $optKey;
+        }
+        return '';
+    }
+    if ($type === 'number') {
+        if (isset($field['default'])) {
+            return (string) $field['default'];
+        }
+        return '0';
+    }
+    if ($type === 'date') {
+        return '01-01-2026';
+    }
+    if ($type === 'time') {
+        return ($name === 'end_time') ? '18:00' : '09:00';
+    }
+    if ($type === 'color') {
+        return (string) ($field['default'] ?? '#0c54a0');
+    }
+    if ($type === 'textarea') {
+        return 'Sample remarks';
+    }
+
+    $singular = (string) ($config['singular'] ?? 'Item');
+    if ($name === ($config['name_field'] ?? '')) {
+        return 'SAMPLE ' . strtoupper($singular);
+    }
+    if (stripos($name, 'code') !== false) {
+        return 'SMP01';
+    }
+    if ($name === 'icon_class') {
+        return (string) ($field['default'] ?? 'fa-building');
+    }
+    if ($name === 'unit') {
+        return 'Nos';
+    }
+    if ($name === 'category') {
+        return 'General';
+    }
+    if ($name === 'week_day') {
+        return 'Sunday';
+    }
+    return '';
+}
+

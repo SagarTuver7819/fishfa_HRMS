@@ -38,9 +38,14 @@ $actionColIndex = $colCount - 1;
             <i class="fa-solid fa-arrow-left"></i> Back to Masters
         </a>
         <div class="toolbar-actions">
+            <?php if (canAccess('masters', 'add')): ?>
+            <a href="<?php echo htmlspecialchars($masterImportUrl); ?>" class="btn-secondary">
+                <i class="fa-solid fa-file-import"></i> Import
+            </a>
             <a href="<?php echo htmlspecialchars($masterAddUrl); ?>" class="btn-primary">
                 <i class="fa-solid fa-plus"></i> Add <?php echo htmlspecialchars($master['singular']); ?>
             </a>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -51,7 +56,7 @@ $actionColIndex = $colCount - 1;
             </div>
             <div>
                 <h1><?php echo htmlspecialchars($master['title']); ?></h1>
-                <p>Add · Edit · Delete · Server-side loading</p>
+                <p>Add · Edit · Delete · Import · Server-side loading</p>
             </div>
         </div>
     </div>
