@@ -4954,6 +4954,9 @@ body.confirm-modal-open {
     top: 0;
     height: 100vh;
     height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow: hidden; /* logo + search stay fixed; only .sidebar-scroll moves */
     border-right: 1px solid #e8edf3;
     transition: width 0.25s ease, margin 0.25s ease, transform 0.25s ease;
     z-index: 120;
@@ -4989,6 +4992,9 @@ body.confirm-modal-open {
     flex-shrink: 0;
     background: #fff;
     min-height: 118px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
 .sidebar-logo-link {

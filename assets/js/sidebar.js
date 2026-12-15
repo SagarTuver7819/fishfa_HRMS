@@ -238,4 +238,55 @@
             }
         });
     }
+
+    // Keep sidebar menu scroll where it was (don't jump to top on page change)
+    var SCROLL_KEY = 'hrms_sidebar_scroll';
+    if (sidebarScroll) {
+        function saveSidebarScroll() {
+            try {
+                sessionStorage.setItem(SCROLL_KEY, String(sidebarScroll.scrollTop || 0));
+            } catch (e) {}
+        }
+
+        function restoreSidebarScroll() {
+            var active = sidebarScroll.querySelector('.sidebar-link.active, .sidebar-acc-btn.is-active');
+            var restored = false;
+            try {
+                var saved = sessionStorage.getItem(SCROLL_KEY);
+                if (saved !== null && saved !== '') {
+                    var y = parseInt(saved, 10);
+                    if (!isNaN(y) && y > 0) {
+                        sidebarScroll.scrollTop = y;
+                        restored = true;
+                    }
+                }
+            } catch (e) {}
+
+            // Ensure active item stays visible without scrolling logo/top away
+            if (active && typeof active.scrollIntoView === 'function') {
+                try {
+                    active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                } catch (e2) {
+                    active.scrollIntoView(false);
+                }
+            } else if (!restored) {
+                // leave at top only when no saved position / no active item
+            }
+        }
+
+        sidebarScroll.addEventListener('scroll', function () {
+            saveSidebarScroll();
+        }, { passive: true });
+
+        sidebarScroll.querySelectorAll('a.sidebar-link').forEach(function (link) {
+            link.addEventListener('click', function () {
+                saveSidebarScroll();
+            });
+        });
+
+        // After accordion open state applied
+        restoreSidebarScroll();
+        setTimeout(restoreSidebarScroll, 0);
+        setTimeout(restoreSidebarScroll, 50);
+    }
 })();
