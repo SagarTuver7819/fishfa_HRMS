@@ -66,47 +66,22 @@ function ensureCompaniesSchema($conn = null, $force = false)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
     );
 
-    $defaultAddress = 'Plote Number G-1357/58/59/60, Lodhika GIDC, Metoda, Rajkot, Gujarat, 360021';
-    $loginLogo = null;
-    $dashLogo = null;
-    $header = '';
-    $footer = '';
-    $cs = @$conn->query(
-        "SELECT company_name, login_logo, dashboard_logo, company_logo, header_details, footer_details
-         FROM company_settings WHERE id = 1 LIMIT 1"
-    );
-    if ($cs && ($row = $cs->fetch_assoc())) {
-        $loginLogo = !empty($row['login_logo']) ? $row['login_logo'] : ($row['company_logo'] ?? null);
-        $dashLogo = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : ($row['company_logo'] ?? null);
-        $header = (string) ($row['header_details'] ?? '');
-        $footer = (string) ($row['footer_details'] ?? '');
-    }
+    // Schema only — companies / unit branches / categories / dept / designation / shift
+    // data is managed via Masters (no auto INSERT on db_sync)
 
-    // Always ensure both Excel companies exist (safe re-run)
-    companyEnsureNamedCompany(
-        $conn,
-        'Fishfa Rubbers Limited',
-        $defaultAddress,
-        $loginLogo,
-        $dashLogo,
-        $header,
-        $footer
-    );
-    companyEnsureNamedCompany($conn, 'SJ Corporation', $defaultAddress, null, null, '', '');
-
-    $fishfaId = 0;
+    $defaultCompanyId = 0;
     $fr = $conn->query(
         "SELECT id FROM companies
          WHERE status = 1 AND company_name LIKE 'Fishfa%'
          ORDER BY id ASC LIMIT 1"
     );
     if ($fr && ($r = $fr->fetch_assoc())) {
-        $fishfaId = (int) $r['id'];
+        $defaultCompanyId = (int) $r['id'];
     }
-    if ($fishfaId <= 0) {
+    if ($defaultCompanyId <= 0) {
         $fr = $conn->query('SELECT id FROM companies WHERE status = 1 ORDER BY id ASC LIMIT 1');
         if ($fr && ($r = $fr->fetch_assoc())) {
-            $fishfaId = (int) $r['id'];
+            $defaultCompanyId = (int) $r['id'];
         }
     }
 
@@ -122,13 +97,13 @@ function ensureCompaniesSchema($conn = null, $force = false)
         companyEnsureColumn($conn, $table, 'company_id', 'INT NULL DEFAULT NULL');
     }
 
-    if ($fishfaId > 0) {
+    if ($defaultCompanyId > 0) {
         foreach ($scopedTables as $table) {
             if (!companyTableExists($conn, $table)) {
                 continue;
             }
             $conn->query(
-                "UPDATE `{$table}` SET company_id = {$fishfaId}
+                "UPDATE `{$table}` SET company_id = {$defaultCompanyId}
                  WHERE company_id IS NULL" . ($table === 'users' ? " AND role <> 'admin'" : '')
             );
         }
@@ -143,12 +118,6 @@ function ensureCompaniesSchema($conn = null, $force = false)
                 $conn->query("UPDATE users SET company_id = NULL WHERE id = {$id}");
             }
         }
-    }
-
-    // Categories: no auto-seed — manage via Category Master (company-wise)
-    // Fishfa Rubbers — Unit Branches (Excel master), scoped by company_id
-    if ($fishfaId > 0) {
-        companySeedFishfaUnitBranches($conn, $fishfaId);
     }
 
     $ready = true;

@@ -7,8 +7,8 @@
  *   .../db_sync.php?bulk_logins=1
  *   Username = Employee Code · Password = FirstName@123
  *
- * Also syncs multi-company: companies, unit_branches, employee_categories,
- * company_id on users/employees/masters, Fishfa + SJ seed, system admin.
+ * Also syncs multi-company schema: companies, unit_branches, employee_categories,
+ * company_id on users/employees/masters (no master data INSERT — use Masters UI).
  */
 
 require_once __DIR__ . '/config/app.php';
@@ -159,23 +159,11 @@ try {
         . '; departments with company_id=' . $deptWithCo
         . '; system admin NULL company_id=' . $sysAdmin2 . '.';
     $catCount = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM employee_categories WHERE status = 1');
-    $log[] = 'Employee categories (manual master, no auto-seed): ' . $catCount . ' active row(s).';
-
-    $fishfaRow = $conn->query(
-        "SELECT id FROM companies WHERE status = 1 AND company_name LIKE 'Fishfa%' ORDER BY id ASC LIMIT 1"
-    );
-    $fishfaIdSync = ($fishfaRow && ($fr = $fishfaRow->fetch_assoc())) ? (int) $fr['id'] : 0;
-    if ($fishfaIdSync > 0) {
-        companySeedFishfaUnitBranches($conn, $fishfaIdSync);
-        $ubFishfa = dbSyncCount(
-            $conn,
-            'SELECT COUNT(*) AS c FROM unit_branches WHERE status = 1 AND company_id = ' . $fishfaIdSync
-        );
-        $log[] = 'Fishfa unit branches (company_id=' . $fishfaIdSync . '): ' . $ubFishfa
-            . ' — Unit-1 Plant & Corporate Office, Unit-3 Crumb Chhapra, rCB Balsar.';
-    } else {
-        $log[] = 'Fishfa company not found — unit branches skipped.';
-    }
+    $ubCount = dbSyncHasTable($conn, 'unit_branches')
+        ? dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM unit_branches WHERE status = 1')
+        : 0;
+    $log[] = 'Multi-company masters (manual, no auto-INSERT): categories=' . $catCount
+        . ', unit_branches=' . $ubCount . '.';
 
     ensureDepartmentHeadTables($conn);
     $log[] = 'Department heads + seeded roles ready (HR_HEAD, PAYROLL_HEAD, DEPT_HEAD, OFFICE_STAFF).';
@@ -273,20 +261,6 @@ try {
         'designations.company_id' => dbSyncHasColumn($conn, 'designations', 'company_id'),
         'shifts.company_id' => dbSyncHasColumn($conn, 'shifts', 'company_id'),
         'salary_components.company_id' => dbSyncHasColumn($conn, 'salary_components', 'company_id'),
-        'companies.Fishfa seeded' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM companies WHERE status=1 AND company_name LIKE 'Fishfa%'") > 0,
-        'companies.SJ seeded' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM companies WHERE status=1 AND company_name LIKE 'SJ%'") > 0,
-        'Fishfa unit branches (3)' => dbSyncCount(
-            $conn,
-            "SELECT COUNT(*) AS c FROM unit_branches ub
-             INNER JOIN companies c ON c.id = ub.company_id
-             WHERE ub.status=1 AND c.company_name LIKE 'Fishfa%'"
-        ) >= 3,
-        'Fishfa categories (7)' => dbSyncCount(
-            $conn,
-            "SELECT COUNT(*) AS c FROM employee_categories ec
-             INNER JOIN companies c ON c.id = ec.company_id
-             WHERE ec.status=1 AND c.company_name LIKE 'Fishfa%'"
-        ) >= 7,
         'system admin (company_id NULL)' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM users WHERE role='admin' AND status=1 AND company_id IS NULL") > 0,
     ];
 
@@ -338,8 +312,8 @@ require_once __DIR__ . '/includes/header.php';
         <div class="form-page-header">
             <h1><?php echo $ok ? 'DB Sync complete' : 'DB Sync finished with issues'; ?></h1>
             <p>
-                Safe re-run for live. Creates missing tables/columns · multi-company (Fishfa + SJ) ·
-                seeds PL/SL/DL/LWP/C-Off · attendance late/early flex · leave attachments · leave balances.
+                Safe re-run for live. Creates missing tables/columns · multi-company schema only
+                (no Company/Unit/Category/Dept/Designation/Shift INSERT) · leave / attendance helpers.
             </p>
         </div>
 
