@@ -7,12 +7,15 @@ require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/settings.php';
+require_once __DIR__ . '/includes/company_helper.php';
 require_once __DIR__ . '/includes/permission_helper.php';
 require_once __DIR__ . '/includes/department_head_helper.php';
 
-$companyName = getCompanyName();
-$companyLogo = getLoginLogo();
-$hasCustomLogo = isCustomLogo($companyLogo);
+$loginCompanies = getActiveCompanies();
+$selectedCompanyId = isset($_POST['company_id']) ? (int) $_POST['company_id'] : (int) ($_GET['company_id'] ?? 0);
+if ($selectedCompanyId <= 0 && !empty($loginCompanies)) {
+    $selectedCompanyId = (int) $loginCompanies[0]['id'];
+}
 
 if (isLoggedIn()) {
     require_once __DIR__ . '/includes/department_head_helper.php';
@@ -32,6 +35,14 @@ if (isLoggedIn()) {
     exit;
 }
 
+if ($selectedCompanyId > 0) {
+    $_SESSION['company_id'] = $selectedCompanyId;
+}
+
+$companyName = getCompanyName();
+$companyLogo = getLoginLogo();
+$hasCustomLogo = isCustomLogo($companyLogo);
+
 $error = '';
 // UI has 2 choices; Admin covers staff (admin + hr accounts)
 $uiRoles = ['admin', 'employee'];
@@ -40,6 +51,8 @@ $dbRoles = ['admin', 'hr', 'employee'];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $usernameInput = trim($_POST['username'] ?? '');
     $password = trim($_POST['password'] ?? '');
+    $companyId = (int) ($_POST['company_id'] ?? 0);
+    $selectedCompanyId = $companyId;
     // Match DB usernames case-insensitively (do not force capitals in the form UI)
     if (function_exists('mb_strtoupper')) {
         $username = mb_strtoupper($usernameInput, 'UTF-8');
@@ -51,88 +64,142 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $loginAs = 'admin';
     }
 
-    if ($usernameInput === '' || $password === '') {
+    // Admin portal: no company select — system admin sees both companies
+    $needCompany = ($loginAs === 'employee');
+
+    if ($needCompany && $companyId <= 0) {
+        $error = 'Please select a company.';
+        $username = $usernameInput;
+    } elseif ($usernameInput === '' || $password === '') {
         $error = 'Please enter username and password.';
         $username = $usernameInput;
     } else {
+        ensureCompaniesSchema();
         ensureRoleTables();
         $conn = getDBConnection();
-        $stmt = $conn->prepare(
-            "SELECT id, username, password, full_name, role, department_id, custom_role_id, employee_id, status
-             FROM users WHERE username = ? AND status = 1 LIMIT 1"
-        );
-        $stmt->bind_param('s', $username);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $user = $result->fetch_assoc();
-        $stmt->close();
 
-        $roleName = '';
-        if ($user && !empty($user['custom_role_id'])) {
-            $rs = $conn->prepare('SELECT name FROM roles WHERE id = ? AND status = 1 LIMIT 1');
-            $rid = (int) $user['custom_role_id'];
-            $rs->bind_param('i', $rid);
-            $rs->execute();
-            $rr = $rs->get_result()->fetch_assoc();
-            $rs->close();
-            $roleName = (string) ($rr['name'] ?? '');
-        }
-        $conn->close();
-
-        $userRole = strtolower((string) ($user['role'] ?? ''));
-        $roleOk = false;
-        if ($loginAs === 'admin') {
-            // Admin portal: Admin + HR staff accounts
-            $roleOk = in_array($userRole, ['admin', 'hr'], true);
-        } else {
-            $roleOk = ($userRole === 'employee');
+        $co = null;
+        if ($needCompany) {
+            $co = getCompanyById($companyId, $conn);
+            if (!$co || (int) ($co['status'] ?? 0) !== 1) {
+                $error = 'Selected company is not available.';
+                $username = $usernameInput;
+                $conn->close();
+            }
         }
 
-        if (!$user || $user['password'] !== $password) {
-            $error = 'Invalid username or password.';
-        } elseif (!in_array($userRole, $dbRoles, true)) {
-            $error = 'This account cannot sign in here.';
-        } elseif (!$roleOk) {
+        if ($error === '') {
             if ($loginAs === 'admin') {
-                $error = 'Use Employee Login for this account.';
+                // Prefer system admin (company_id NULL), else any admin/hr match
+                $stmt = $conn->prepare(
+                    "SELECT id, username, password, full_name, role, department_id, custom_role_id, employee_id, status, company_id
+                     FROM users
+                     WHERE username = ? AND status = 1 AND role IN ('admin', 'hr')
+                     ORDER BY (company_id IS NULL) DESC, id ASC
+                     LIMIT 1"
+                );
+                $stmt->bind_param('s', $username);
             } else {
-                $error = 'Use Admin Login for this account.';
+                $stmt = $conn->prepare(
+                    "SELECT id, username, password, full_name, role, department_id, custom_role_id, employee_id, status, company_id
+                     FROM users
+                     WHERE username = ? AND status = 1
+                       AND (company_id = ? OR company_id IS NULL)
+                     ORDER BY company_id IS NULL ASC
+                     LIMIT 1"
+                );
+                $stmt->bind_param('si', $username, $companyId);
             }
-        } elseif ($userRole === 'employee' && (empty($user['custom_role_id']) || $roleName === '')) {
-            $error = 'No active role assigned. Contact Admin.';
-        } else {
-            $_SESSION['user_id'] = $user['id'];
-            $_SESSION['username'] = $user['username'];
-            $_SESSION['full_name'] = $user['full_name'];
-            $_SESSION['role'] = $user['role'];
-            $_SESSION['department_id'] = $user['department_id'];
-            $_SESSION['employee_id'] = !empty($user['employee_id']) ? (int) $user['employee_id'] : 0;
-            $_SESSION['custom_role_id'] = !empty($user['custom_role_id']) ? (int) $user['custom_role_id'] : 0;
-            $_SESSION['custom_role_name'] = $roleName;
-            unset($_SESSION['permissions'], $_SESSION['permissions_role_id']);
-            if ($_SESSION['custom_role_id'] > 0) {
-                loadUserPermissionsIntoSession($_SESSION['custom_role_id'], true);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $user = $result->fetch_assoc();
+            $stmt->close();
+
+            $roleName = '';
+            if ($user && !empty($user['custom_role_id'])) {
+                $rs = $conn->prepare('SELECT name FROM roles WHERE id = ? AND status = 1 LIMIT 1');
+                $rid = (int) $user['custom_role_id'];
+                $rs->bind_param('i', $rid);
+                $rs->execute();
+                $rr = $rs->get_result()->fetch_assoc();
+                $rs->close();
+                $roleName = (string) ($rr['name'] ?? '');
+            }
+            $conn->close();
+
+            $userRole = strtolower((string) ($user['role'] ?? ''));
+            $roleOk = false;
+            if ($loginAs === 'admin') {
+                $roleOk = in_array($userRole, ['admin', 'hr'], true);
             } else {
-                $_SESSION['permissions'] = [];
-                $_SESSION['permissions_role_id'] = 0;
+                $roleOk = ($userRole === 'employee');
             }
-            refreshHeadedDepartmentsSession();
-            $roleCode = strtoupper((string) ($_SESSION['role_code'] ?? ''));
-            $roleCode = strtoupper((string) ($_SESSION['role_code'] ?? ''));
-            if ($roleCode === 'DEPT_HEAD') {
-                $hd = $_SESSION['headed_department_ids'][0] ?? 0;
-                header('Location: ' . app_url($hd > 0 ? ('employees/index.php?department_id=' . (int) $hd) : 'hr/dashboard.php'));
-            } elseif ($userRole === 'employee' || $roleCode === 'OFFICE_STAFF') {
-                $_SESSION['show_company_popup'] = 1;
-                header('Location: ' . app_url('employee/dashboard.php'));
+
+            $userCompanyId = array_key_exists('company_id', $user ?? []) && $user['company_id'] !== null
+                ? (int) $user['company_id']
+                : null;
+            $isSystemAdmin = ($userRole === 'admin' && $userCompanyId === null);
+
+            if (!$user || $user['password'] !== $password) {
+                $error = 'Invalid username or password.';
+            } elseif ($needCompany && !$isSystemAdmin && $userCompanyId !== $companyId) {
+                $error = 'This account does not belong to the selected company.';
+            } elseif (!in_array($userRole, $dbRoles, true)) {
+                $error = 'This account cannot sign in here.';
+            } elseif (!$roleOk) {
+                if ($loginAs === 'admin') {
+                    $error = 'Use Employee Login for this account.';
+                } else {
+                    $error = 'Use Admin Login for this account.';
+                }
+            } elseif ($userRole === 'employee' && (empty($user['custom_role_id']) || $roleName === '')) {
+                $error = 'No active role assigned. Contact Admin.';
             } else {
-                // Admin / HR / staff → HR Dashboard
-                header('Location: ' . app_url('hr/dashboard.php'));
+                $_SESSION['user_id'] = $user['id'];
+                $_SESSION['username'] = $user['username'];
+                $_SESSION['full_name'] = $user['full_name'];
+                $_SESSION['role'] = $user['role'];
+                $_SESSION['department_id'] = $user['department_id'];
+                $_SESSION['employee_id'] = !empty($user['employee_id']) ? (int) $user['employee_id'] : 0;
+                $_SESSION['custom_role_id'] = !empty($user['custom_role_id']) ? (int) $user['custom_role_id'] : 0;
+                $_SESSION['custom_role_name'] = $roleName;
+                $_SESSION['is_system_admin'] = $isSystemAdmin ? 1 : 0;
+
+                if ($isSystemAdmin) {
+                    // Admin sees both companies — no company filter
+                    $_SESSION['company_id'] = 0;
+                    $_SESSION['company_name'] = 'All Companies';
+                } elseif ($userCompanyId !== null && $userCompanyId > 0) {
+                    $_SESSION['company_id'] = $userCompanyId;
+                    $coRow = getCompanyById($userCompanyId);
+                    $_SESSION['company_name'] = (string) ($coRow['company_name'] ?? '');
+                } else {
+                    $_SESSION['company_id'] = $companyId;
+                    $_SESSION['company_name'] = (string) ($co['company_name'] ?? '');
+                }
+
+                unset($_SESSION['permissions'], $_SESSION['permissions_role_id']);
+                if ($_SESSION['custom_role_id'] > 0) {
+                    loadUserPermissionsIntoSession($_SESSION['custom_role_id'], true);
+                } else {
+                    $_SESSION['permissions'] = [];
+                    $_SESSION['permissions_role_id'] = 0;
+                }
+                refreshHeadedDepartmentsSession();
+                $roleCode = strtoupper((string) ($_SESSION['role_code'] ?? ''));
+                if ($roleCode === 'DEPT_HEAD') {
+                    $hd = $_SESSION['headed_department_ids'][0] ?? 0;
+                    header('Location: ' . app_url($hd > 0 ? ('employees/index.php?department_id=' . (int) $hd) : 'hr/dashboard.php'));
+                } elseif ($userRole === 'employee' || $roleCode === 'OFFICE_STAFF') {
+                    $_SESSION['show_company_popup'] = 1;
+                    header('Location: ' . app_url('employee/dashboard.php'));
+                } else {
+                    header('Location: ' . app_url('hr/dashboard.php'));
+                }
+                exit;
             }
-            exit;
+            $username = $usernameInput;
         }
-        // Keep what the user typed in the form (no capital force on login UI)
-        $username = $usernameInput;
     }
 }
 
@@ -151,6 +218,7 @@ $selectedRole = isset($_POST['login_as']) && in_array($_POST['login_as'], $uiRol
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/login.css?v=<?php echo filemtime(__DIR__ . '/assets/css/login.css'); ?>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
 </head>
 <body class="login-page">
 
@@ -327,6 +395,23 @@ $selectedRole = isset($_POST['login_as']) && in_array($_POST['login_as'], $uiRol
                 </div>
             </div>
 
+            <div class="login-field" id="companyField" <?php echo $selectedRole === 'admin' ? 'hidden' : ''; ?>>
+                <label for="company_id">Company</label>
+                <div class="login-input-wrap login-select-wrap">
+                    <i class="fa-solid fa-building"></i>
+                    <select id="company_id" name="company_id" class="login-select"
+                        <?php echo $selectedRole === 'employee' ? 'required' : ''; ?>>
+                        <option value="">Select Company</option>
+                        <?php foreach ($loginCompanies as $coRow): ?>
+                            <option value="<?php echo (int) $coRow['id']; ?>"
+                                <?php echo $selectedCompanyId === (int) $coRow['id'] ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars((string) $coRow['company_name']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
             <div class="login-field">
                 <label for="username">Credential ID</label>
                 <div class="login-input-wrap">
@@ -369,6 +454,8 @@ $selectedRole = isset($_POST['login_as']) && in_array($_POST['login_as'], $uiRol
     </p>
 </div>
 
-<script src="assets/js/login.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
+<script src="assets/js/login.js?v=<?php echo @filemtime(__DIR__ . '/assets/js/login.js') ?: time(); ?>"></script>
 </body>
 </html>

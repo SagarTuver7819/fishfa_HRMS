@@ -8,6 +8,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/master_helper.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
+require_once __DIR__ . '/../includes/company_helper.php';
 
 requireAccess('masters', 'view');
 ensureMasterTables();
@@ -82,6 +83,9 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="module-grid masters-hub-grid">
             <?php foreach ($masters as $m): ?>
                 <?php
+                if (!empty($m['system_admin_only']) && !canManageCompanies()) {
+                    continue;
+                }
                 $count = countMasterRows($m['table']);
                 $url = app_url('masters/' . $m['folder'] . '/index.php');
                 ?>

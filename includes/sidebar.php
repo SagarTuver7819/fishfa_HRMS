@@ -61,11 +61,30 @@ if ($isOfficeStaffNav) {
 
 $sidebarDepartments = [];
 $connSb = getDBConnection();
-$resSb = $connSb->query(
-    "SELECT id, department_name, icon_class, icon_color
-     FROM departments WHERE status = 1
-     ORDER BY sort_order ASC, department_name ASC"
-);
+if (!function_exists('ensureCompaniesSchema')) {
+    require_once __DIR__ . '/company_helper.php';
+}
+ensureCompaniesSchema($connSb);
+$sbCompanyId = function_exists('getCurrentCompanyId') ? getCurrentCompanyId() : 0;
+$stmtSb = null;
+if (function_exists('seesAllCompanies') && seesAllCompanies()) {
+    $resSb = $connSb->query(
+        "SELECT id, department_name, icon_class, icon_color
+         FROM departments WHERE status = 1
+         ORDER BY sort_order ASC, department_name ASC"
+    );
+} elseif ($sbCompanyId > 0) {
+    $stmtSb = $connSb->prepare(
+        "SELECT id, department_name, icon_class, icon_color
+         FROM departments WHERE status = 1 AND company_id = ?
+         ORDER BY sort_order ASC, department_name ASC"
+    );
+    $stmtSb->bind_param('i', $sbCompanyId);
+    $stmtSb->execute();
+    $resSb = $stmtSb->get_result();
+} else {
+    $resSb = false;
+}
 if ($resSb) {
     while ($r = $resSb->fetch_assoc()) {
         $did = (int) $r['id'];
@@ -77,6 +96,9 @@ if ($resSb) {
         }
         $sidebarDepartments[] = $r;
     }
+}
+if ($stmtSb) {
+    $stmtSb->close();
 }
 $connSb->close();
 
@@ -597,6 +619,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                     <a href="<?php echo app_url('masters/company_history/index.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'company_history' ? 'active' : ''; ?>"><i class="fa-solid fa-book-open"></i><span>Company History</span></a>
                     <a href="<?php echo app_url('masters/company_vision/index.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'company_vision' ? 'active' : ''; ?>"><i class="fa-solid fa-bullseye"></i><span>Vision / Mission</span></a>
                     <?php foreach ($mastersNav as $m): ?>
+                    <?php if (!empty($m['system_admin_only']) && !(function_exists('canManageCompanies') && canManageCompanies())) { continue; } ?>
                     <a href="<?php echo app_url('masters/' . $m['folder'] . '/index.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === $m['key'] ? 'active' : ''; ?>">
                         <i class="fa-solid <?php echo htmlspecialchars($m['icon']); ?>"></i>
                         <span><?php echo htmlspecialchars($m['title']); ?></span>
@@ -743,6 +766,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                     <a href="<?php echo app_url('roles/index.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'roles' ? 'active' : ''; ?>"><i class="fa-solid fa-user-shield"></i><span>Roles &amp; Access</span></a>
                     <a href="<?php echo app_url('users/index.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'staff_users' ? 'active' : ''; ?>"><i class="fa-solid fa-user-gear"></i><span>Staff Users</span></a>
                     <a href="<?php echo app_url('company_settings.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'settings' ? 'active' : ''; ?>"><i class="fa-solid fa-building"></i><span>Company Settings</span></a>
+                    <a href="<?php echo app_url('db_sync.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'db_sync' ? 'active' : ''; ?>"><i class="fa-solid fa-database"></i><span>DB Sync</span></a>
                     <?php elseif (function_exists('canManageDepartmentHeads') && canManageDepartmentHeads()): ?>
                     <a href="<?php echo app_url('roles/department_heads.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'dept_heads' ? 'active' : ''; ?>"><i class="fa-solid fa-user-tie"></i><span>Department Heads</span></a>
                     <?php endif; ?>

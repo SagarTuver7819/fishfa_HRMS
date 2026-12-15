@@ -14,6 +14,12 @@ if ($id > 0) {
         header('Location: ' . $masterListUrl);
         exit;
     }
+    if (isCompanyScopedMaster($master) && isset($row['company_id']) && !seesAllCompanies()) {
+        if ((int) $row['company_id'] !== getCurrentCompanyId()) {
+            header('Location: ' . $masterListUrl);
+            exit;
+        }
+    }
 }
 
 $pageTitle = ($row ? 'Edit ' : 'Add ') . $master['singular'];

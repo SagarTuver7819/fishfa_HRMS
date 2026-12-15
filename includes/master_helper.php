@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/masters_config.php';
+require_once __DIR__ . '/company_helper.php';
 
 /**
  * Create all master tables if missing (safe on every request)
@@ -21,6 +22,8 @@ function ensureMasterTables($conn = null)
         $conn = getDBConnection();
         $closeAfter = true;
     }
+
+    ensureCompaniesSchema($conn);
 
     // Departments already exist from base SQL — ensure columns only
     $conn->query("CREATE TABLE IF NOT EXISTS departments (
@@ -489,8 +492,21 @@ function countMasterRows($table)
     $conn = getDBConnection();
     ensureMasterTables($conn);
     $table = preg_replace('/[^a-z0-9_]/', '', $table);
-    $res = $conn->query("SELECT COUNT(*) AS c FROM `{$table}` WHERE status = 1");
-    $c = $res ? (int) $res->fetch_assoc()['c'] : 0;
+    if ($table !== 'companies' && companyTableHasCompanyId($conn, $table) && !seesAllCompanies()) {
+        $cid = getCurrentCompanyId();
+        if ($cid > 0) {
+            $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM `{$table}` WHERE status = 1 AND company_id = ?");
+            $stmt->bind_param('i', $cid);
+            $stmt->execute();
+            $c = (int) ($stmt->get_result()->fetch_assoc()['c'] ?? 0);
+            $stmt->close();
+        } else {
+            $c = 0;
+        }
+    } else {
+        $res = $conn->query("SELECT COUNT(*) AS c FROM `{$table}` WHERE status = 1");
+        $c = $res ? (int) $res->fetch_assoc()['c'] : 0;
+    }
     $conn->close();
     return $c;
 }
@@ -526,10 +542,34 @@ function getActiveMasterRows($table, $orderBy = 'id ASC')
         $orderBy = 'id ASC';
     }
     $rows = [];
-    $res = $conn->query("SELECT * FROM `{$table}` WHERE status = 1 ORDER BY {$orderBy}");
-    if ($res) {
+    $where = 'status = 1';
+    $types = '';
+    $params = [];
+    if (companyTableHasCompanyId($conn, $table) && $table !== 'companies' && !seesAllCompanies()) {
+        $cid = getCurrentCompanyId();
+        if ($cid > 0) {
+            $where .= ' AND company_id = ?';
+            $types = 'i';
+            $params[] = $cid;
+        } else {
+            $where .= ' AND 1=0';
+        }
+    }
+    if ($types !== '') {
+        $stmt = $conn->prepare("SELECT * FROM `{$table}` WHERE {$where} ORDER BY {$orderBy}");
+        $stmt->bind_param($types, ...$params);
+        $stmt->execute();
+        $res = $stmt->get_result();
         while ($row = $res->fetch_assoc()) {
             $rows[] = $row;
+        }
+        $stmt->close();
+    } else {
+        $res = $conn->query("SELECT * FROM `{$table}` WHERE {$where} ORDER BY {$orderBy}");
+        if ($res) {
+            while ($row = $res->fetch_assoc()) {
+                $rows[] = $row;
+            }
         }
     }
     $conn->close();
@@ -545,8 +585,14 @@ function softDeleteMasterRow($table, $id)
     ensureMasterTables($conn);
     $table = preg_replace('/[^a-z0-9_]/', '', $table);
     $id = (int) $id;
-    $stmt = $conn->prepare("UPDATE `{$table}` SET status = 0 WHERE id = ?");
-    $stmt->bind_param('i', $id);
+    if ($table !== 'companies' && companyTableHasCompanyId($conn, $table) && !seesAllCompanies()) {
+        $cid = getCurrentCompanyId();
+        $stmt = $conn->prepare("UPDATE `{$table}` SET status = 0 WHERE id = ? AND company_id = ?");
+        $stmt->bind_param('ii', $id, $cid);
+    } else {
+        $stmt = $conn->prepare("UPDATE `{$table}` SET status = 0 WHERE id = ?");
+        $stmt->bind_param('i', $id);
+    }
     $ok = $stmt->execute();
     $stmt->close();
     $conn->close();
@@ -611,8 +657,28 @@ function saveMasterRow(array $config, array $data, $id = 0)
     ensureMasterTables($conn);
 
     $table = preg_replace('/[^a-z0-9_]/', '', $config['table']);
-    $cols = array_keys($data);
     $id = (int) $id;
+
+    if (isCompanyScopedMaster($config) && companyTableHasCompanyId($conn, $table)) {
+        $postedCo = isset($data['company_id']) ? (int) $data['company_id'] : 0;
+        $cid = $postedCo > 0 ? $postedCo : getWriteCompanyId();
+        // Non-all session cannot assign another company
+        if (!seesAllCompanies()) {
+            $sessionCo = getCurrentCompanyId();
+            if ($sessionCo > 0) {
+                $cid = $sessionCo;
+            }
+        }
+        if ($cid <= 0) {
+            $conn->close();
+            return ['ok' => false, 'id' => 0, 'error' => 'Please select a company.'];
+        }
+        $data['company_id'] = $cid;
+    } else {
+        unset($data['company_id']);
+    }
+
+    $cols = array_keys($data);
 
     // Normalize nulls to empty string for mysqli bind (DATE empty → NULL via SQL)
     foreach ($cols as $c) {
@@ -622,6 +688,19 @@ function saveMasterRow(array $config, array $data, $id = 0)
     }
 
     if ($id > 0) {
+        if (isCompanyScopedMaster($config) && companyTableHasCompanyId($conn, $table) && !seesAllCompanies()) {
+            $cid = getCurrentCompanyId();
+            $chk = $conn->prepare("SELECT id FROM `{$table}` WHERE id = ? AND company_id = ? LIMIT 1");
+            $chk->bind_param('ii', $id, $cid);
+            $chk->execute();
+            $owns = $chk->get_result()->fetch_assoc();
+            $chk->close();
+            if (!$owns) {
+                $conn->close();
+                return ['ok' => false, 'id' => $id, 'error' => 'Record not found for this company.'];
+            }
+        }
+
         $sets = [];
         $types = '';
         $values = [];
@@ -710,6 +789,31 @@ function formatMasterCell($key, $value)
     if ($value === null || $value === '') {
         return '-';
     }
+    if ($key === 'company_id') {
+        static $companyNames = null;
+        if ($companyNames === null) {
+            $companyNames = [];
+            if (!function_exists('getActiveCompanies')) {
+                require_once __DIR__ . '/company_helper.php';
+            }
+            foreach (getActiveCompanies() as $co) {
+                $companyNames[(int) $co['id']] = (string) $co['company_name'];
+            }
+            // Include inactive names if needed
+            $connTmp = @getDBConnection();
+            if ($connTmp) {
+                $res = $connTmp->query('SELECT id, company_name FROM companies');
+                if ($res) {
+                    while ($r = $res->fetch_assoc()) {
+                        $companyNames[(int) $r['id']] = (string) $r['company_name'];
+                    }
+                }
+                $connTmp->close();
+            }
+        }
+        $cid = (int) $value;
+        return htmlspecialchars($companyNames[$cid] ?? ('#' . $cid));
+    }
     if ($key === 'icon_color') {
         $c = htmlspecialchars((string) $value);
         return '<span class="color-swatch" style="background:' . $c . '"></span> ' . $c;
@@ -763,12 +867,32 @@ function masterAjaxListJson(array $config)
     $conn = getDBConnection();
     ensureMasterTables($conn);
 
-    $totalRes = $conn->query("SELECT COUNT(*) AS c FROM `{$table}` WHERE status = 1");
-    $recordsTotal = (int) ($totalRes->fetch_assoc()['c'] ?? 0);
-
     $where = 'status = 1';
     $types = '';
     $params = [];
+
+    if (isCompanyScopedMaster($config) && companyTableHasCompanyId($conn, $table) && !seesAllCompanies()) {
+        $cid = getCurrentCompanyId();
+        if ($cid > 0) {
+            $where .= ' AND company_id = ?';
+            $types .= 'i';
+            $params[] = $cid;
+        } else {
+            $where .= ' AND 1=0';
+        }
+    }
+
+    $totalSql = "SELECT COUNT(*) AS c FROM `{$table}` WHERE {$where}";
+    if ($types !== '') {
+        $stmtT = $conn->prepare($totalSql);
+        $stmtT->bind_param($types, ...$params);
+        $stmtT->execute();
+        $recordsTotal = (int) ($stmtT->get_result()->fetch_assoc()['c'] ?? 0);
+        $stmtT->close();
+    } else {
+        $totalRes = $conn->query($totalSql);
+        $recordsTotal = (int) ($totalRes->fetch_assoc()['c'] ?? 0);
+    }
 
     if ($search !== '') {
         $parts = [];
@@ -1195,13 +1319,21 @@ function masterImportNameExists($conn, array $config, $nameValue)
         return false;
     }
     $sql = "SELECT id FROM `{$table}`
-            WHERE status = 1 AND UPPER(TRIM(`{$nameField}`)) = UPPER(TRIM(?))
-            LIMIT 1";
+            WHERE status = 1 AND UPPER(TRIM(`{$nameField}`)) = UPPER(TRIM(?))";
+    $types = 's';
+    $params = [$nameValue];
+    if (isCompanyScopedMaster($config) && companyTableHasCompanyId($conn, $table) && !seesAllCompanies()) {
+        $cid = getCurrentCompanyId();
+        $sql .= ' AND company_id = ?';
+        $types .= 'i';
+        $params[] = $cid;
+    }
+    $sql .= ' LIMIT 1';
     $stmt = $conn->prepare($sql);
     if (!$stmt) {
         return false;
     }
-    $stmt->bind_param('s', $nameValue);
+    $stmt->bind_param($types, ...$params);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();

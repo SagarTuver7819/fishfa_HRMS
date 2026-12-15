@@ -26,6 +26,14 @@ if (!$master) {
 
 ensureMasterTables();
 
+if (!empty($master['system_admin_only'])) {
+    require_once __DIR__ . '/../../includes/company_helper.php';
+    if (!canManageCompanies()) {
+        header('Location: ' . app_url('masters/index.php'));
+        exit;
+    }
+}
+
 if (!empty($master['fill_department_options'])) {
     $deptOpts = [];
     if (($master['key'] ?? '') === 'holidays') {
@@ -51,6 +59,30 @@ if (!empty($master['fill_state_options'])) {
     foreach ($master['fields'] as $fi => $field) {
         if (($field['name'] ?? '') === 'state_id') {
             $master['fields'][$fi]['options'] = $stateOpts;
+        }
+    }
+}
+
+if (!empty($master['fill_company_options'])) {
+    if (!function_exists('getActiveCompanies')) {
+        require_once __DIR__ . '/../../includes/company_helper.php';
+    }
+    $coOpts = ['' => 'Select Company'];
+    $sessionCo = getCurrentCompanyId();
+    foreach (getActiveCompanies() as $co) {
+        $coId = (int) $co['id'];
+        // Single-company session: only that company; system admin (all): every company
+        if (!seesAllCompanies() && $sessionCo > 0 && $coId !== $sessionCo) {
+            continue;
+        }
+        $coOpts[(string) $coId] = (string) $co['company_name'];
+    }
+    foreach ($master['fields'] as $fi => $field) {
+        if (($field['name'] ?? '') === 'company_id') {
+            $master['fields'][$fi]['options'] = $coOpts;
+            if (empty($master['fields'][$fi]['default']) && $sessionCo > 0) {
+                $master['fields'][$fi]['default'] = (string) $sessionCo;
+            }
         }
     }
 }

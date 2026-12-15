@@ -84,14 +84,24 @@ $kpi = [
     'voice_open' => 0,
 ];
 
-$r = $conn->query("SELECT COUNT(*) AS c FROM employees WHERE status = 1");
+require_once __DIR__ . '/../includes/company_helper.php';
+$hrCompanyId = getCurrentCompanyId();
+$hrSeeAll = seesAllCompanies();
+$hrCoSql = $hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND company_id = ' . (int) $hrCompanyId : ' AND 1=0');
+
+$r = $conn->query("SELECT COUNT(*) AS c FROM employees WHERE status = 1{$hrCoSql}");
 $kpi['active'] = $r ? (int) $r->fetch_assoc()['c'] : 0;
 
 $st = $conn->prepare(
     "SELECT COUNT(*) AS c FROM employees
      WHERE status = 1 AND date_of_joining BETWEEN ? AND ?"
+    . ($hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND company_id = ?' : ' AND 1=0'))
 );
-$st->bind_param('ss', $monthStart, $monthEnd);
+if (!$hrSeeAll && $hrCompanyId > 0) {
+    $st->bind_param('ssi', $monthStart, $monthEnd, $hrCompanyId);
+} else {
+    $st->bind_param('ss', $monthStart, $monthEnd);
+}
 $st->execute();
 $kpi['joiners'] = (int) ($st->get_result()->fetch_assoc()['c'] ?? 0);
 $st->close();
@@ -99,8 +109,13 @@ $st->close();
 $st = $conn->prepare(
     "SELECT COUNT(*) AS c FROM employees
      WHERE date_of_exit BETWEEN ? AND ?"
+    . ($hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND company_id = ?' : ' AND 1=0'))
 );
-$st->bind_param('ss', $monthStart, $monthEnd);
+if (!$hrSeeAll && $hrCompanyId > 0) {
+    $st->bind_param('ssi', $monthStart, $monthEnd, $hrCompanyId);
+} else {
+    $st->bind_param('ss', $monthStart, $monthEnd);
+}
 $st->execute();
 $kpi['exits'] = (int) ($st->get_result()->fetch_assoc()['c'] ?? 0);
 $st->close();
@@ -116,8 +131,13 @@ $st = $conn->prepare(
      FROM attendance_day_status ads
      INNER JOIN employees e ON e.id = ads.employee_id AND e.status = 1
      WHERE ads.attendance_date = ?"
+    . ($hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND e.company_id = ?' : ' AND 1=0'))
 );
-$st->bind_param('s', $today);
+if (!$hrSeeAll && $hrCompanyId > 0) {
+    $st->bind_param('si', $today, $hrCompanyId);
+} else {
+    $st->bind_param('s', $today);
+}
 $st->execute();
 $attToday = $st->get_result()->fetch_assoc() ?: [];
 $st->close();

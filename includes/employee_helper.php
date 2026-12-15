@@ -6,6 +6,7 @@
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/text_case.php';
+require_once __DIR__ . '/company_helper.php';
 
 /**
  * Make sure employees table exists (safe for first run)
@@ -21,6 +22,8 @@ function ensureEmployeesTable($conn = null)
         $conn = getDBConnection();
         $closeAfter = true;
     }
+
+    ensureCompaniesSchema($conn);
 
     $conn->query("CREATE TABLE IF NOT EXISTS employees (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -88,6 +91,7 @@ function ensureEmployeesTable($conn = null)
     ensureEmployeeColumn($conn, 'appointment_letter_no', "appointment_letter_no VARCHAR(40) DEFAULT NULL AFTER date_of_joining");
     ensureEmployeeColumn($conn, 'appointment_letter_date', "appointment_letter_date DATE DEFAULT NULL AFTER appointment_letter_no");
     ensureEmployeeColumn($conn, 'appointment_generated_at', "appointment_generated_at DATETIME DEFAULT NULL AFTER appointment_letter_date");
+    ensureEmployeeColumn($conn, 'company_id', 'company_id INT NULL DEFAULT NULL AFTER department_id');
 
     // Auto-sync: Exit date reached (today or past) → Deactive. Future exit date keeps Active.
     $conn->query(
@@ -1030,13 +1034,25 @@ function getEmployeesByPayType($payType, $excludeId = 0)
 function getDepartmentById($departmentId)
 {
     $conn = getDBConnection();
-    $stmt = $conn->prepare(
-        "SELECT id, department_name, icon_class, icon_color
-         FROM departments
-         WHERE id = ? AND status = 1
-         LIMIT 1"
-    );
-    $stmt->bind_param('i', $departmentId);
+    ensureCompaniesSchema($conn);
+    $cid = getCurrentCompanyId();
+    if (!seesAllCompanies() && $cid > 0) {
+        $stmt = $conn->prepare(
+            "SELECT id, department_name, icon_class, icon_color
+             FROM departments
+             WHERE id = ? AND status = 1 AND company_id = ?
+             LIMIT 1"
+        );
+        $stmt->bind_param('ii', $departmentId, $cid);
+    } else {
+        $stmt = $conn->prepare(
+            "SELECT id, department_name, icon_class, icon_color
+             FROM departments
+             WHERE id = ? AND status = 1
+             LIMIT 1"
+        );
+        $stmt->bind_param('i', $departmentId);
+    }
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
@@ -1232,24 +1248,49 @@ function countActiveEmployeesByDepartment($departmentId = 0)
     $conn = getDBConnection();
     ensureEmployeesTable($conn);
     $departmentId = (int) $departmentId;
+    $cid = getCurrentCompanyId();
+    $seeAll = seesAllCompanies();
+    if (!$seeAll && $cid <= 0) {
+        $conn->close();
+        return 0;
+    }
 
     if ($departmentId > 0) {
-        $stmt = $conn->prepare(
-            "SELECT COUNT(*) AS total FROM employees
-             WHERE department_id = ? AND status = 1
-               AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
-        );
-        $stmt->bind_param('i', $departmentId);
+        if ($seeAll) {
+            $stmt = $conn->prepare(
+                "SELECT COUNT(*) AS total FROM employees
+                 WHERE department_id = ? AND status = 1
+                   AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
+            );
+            $stmt->bind_param('i', $departmentId);
+        } else {
+            $stmt = $conn->prepare(
+                "SELECT COUNT(*) AS total FROM employees
+                 WHERE department_id = ? AND company_id = ? AND status = 1
+                   AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
+            );
+            $stmt->bind_param('ii', $departmentId, $cid);
+        }
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-    } else {
+    } elseif ($seeAll) {
         $res = $conn->query(
             "SELECT COUNT(*) AS total FROM employees
              WHERE status = 1
                AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
         );
         $row = $res ? $res->fetch_assoc() : null;
+    } else {
+        $stmt = $conn->prepare(
+            "SELECT COUNT(*) AS total FROM employees
+             WHERE company_id = ? AND status = 1
+               AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
+        );
+        $stmt->bind_param('i', $cid);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
     }
     $conn->close();
 
@@ -1264,23 +1305,43 @@ function countExitEmployeesByDepartment($departmentId = 0)
     $conn = getDBConnection();
     ensureEmployeesTable($conn);
     $departmentId = (int) $departmentId;
+    $cid = getCurrentCompanyId();
+    $seeAll = seesAllCompanies();
+    if (!$seeAll && $cid <= 0) {
+        $conn->close();
+        return 0;
+    }
 
     if ($departmentId > 0) {
-        $stmt = $conn->prepare(
-            "SELECT COUNT(*) AS total FROM employees
-             WHERE department_id = ? AND (
-                status = 0
-                OR (
-                    date_of_exit IS NOT NULL AND date_of_exit != '' AND date_of_exit != '0000-00-00'
-                    AND date_of_exit <= CURDATE()
-                )
-             )"
-        );
-        $stmt->bind_param('i', $departmentId);
+        if ($seeAll) {
+            $stmt = $conn->prepare(
+                "SELECT COUNT(*) AS total FROM employees
+                 WHERE department_id = ? AND (
+                    status = 0
+                    OR (
+                        date_of_exit IS NOT NULL AND date_of_exit != '' AND date_of_exit != '0000-00-00'
+                        AND date_of_exit <= CURDATE()
+                    )
+                 )"
+            );
+            $stmt->bind_param('i', $departmentId);
+        } else {
+            $stmt = $conn->prepare(
+                "SELECT COUNT(*) AS total FROM employees
+                 WHERE department_id = ? AND company_id = ? AND (
+                    status = 0
+                    OR (
+                        date_of_exit IS NOT NULL AND date_of_exit != '' AND date_of_exit != '0000-00-00'
+                        AND date_of_exit <= CURDATE()
+                    )
+                 )"
+            );
+            $stmt->bind_param('ii', $departmentId, $cid);
+        }
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
         $stmt->close();
-    } else {
+    } elseif ($seeAll) {
         $res = $conn->query(
             "SELECT COUNT(*) AS total FROM employees
              WHERE status = 0
@@ -1290,6 +1351,21 @@ function countExitEmployeesByDepartment($departmentId = 0)
                 )"
         );
         $row = $res ? $res->fetch_assoc() : null;
+    } else {
+        $stmt = $conn->prepare(
+            "SELECT COUNT(*) AS total FROM employees
+             WHERE company_id = ? AND (
+                status = 0
+                OR (
+                    date_of_exit IS NOT NULL AND date_of_exit != '' AND date_of_exit != '0000-00-00'
+                    AND date_of_exit <= CURDATE()
+                )
+             )"
+        );
+        $stmt->bind_param('i', $cid);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
     }
     $conn->close();
 

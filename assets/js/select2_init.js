@@ -1,5 +1,6 @@
 /**
  * Global Select2 with search on every dropdown
+ * (excludes DataTables length + Flatpickr controls)
  */
 (function ($) {
     if (!($ && $.fn && $.fn.select2)) {
@@ -25,6 +26,31 @@
         }
     }
 
+    /** DataTables "Show entries" / page-length — never use Select2 */
+    function isDataTablesLengthSelect($el) {
+        if (!$el || !$el.length) return false;
+        if ($el.closest('.dataTables_length, .dt-length').length) return true;
+        if ($el.hasClass('dt-input') && $el.closest('.dataTables_wrapper, .dt-container').length) return true;
+        var name = String($el.attr('name') || '');
+        if (/_length$/i.test(name)) return true;
+        return false;
+    }
+
+    function stripSelect2FromLength(root) {
+        var $root = root ? $(root) : $(document);
+        $root.find('.dataTables_length select, .dt-length select, select[name$="_length"]').each(function () {
+            var $sel = $(this);
+            if ($sel.data('select2')) {
+                try { $sel.select2('destroy'); } catch (err) { /* ignore */ }
+            }
+            $sel.addClass('no-select2').removeClass('select2-hidden-accessible');
+            $sel.removeAttr('data-select2-id aria-hidden tabindex');
+            // Remove orphaned Select2 UI next to length menu
+            $sel.next('.select2-container').remove();
+            $sel.closest('.dataTables_length, .dt-length').find('> .select2-container').remove();
+        });
+    }
+
     function bindSelect2($el) {
         if (!$el.length || $el.hasClass('no-select2') || $el.data('select2')) {
             return;
@@ -34,16 +60,21 @@
             $el.addClass('no-select2');
             return;
         }
+        // Never wrap DataTables "Show entries" length — Select2 overlaps native options
+        if (isDataTablesLengthSelect($el)) {
+            stripSelect2FromLength($el.closest('.dataTables_wrapper, .dt-container, body'));
+            $el.addClass('no-select2');
+            return;
+        }
 
         var hasBlank = $el.find('option[value=""]').length > 0;
-        var inLength = $el.closest('.dataTables_length').length > 0;
         var isMulti = !!$el.prop('multiple');
         $el.select2({
-            width: inLength ? 'style' : '100%',
+            width: '100%',
             placeholder: placeholderOf($el) || (isMulti ? 'Select departments…' : 'Search & select'),
             allowClear: hasBlank && !$el.prop('required') && !isMulti,
             closeOnSelect: !isMulti,
-            minimumResultsForSearch: inLength ? Infinity : 0,
+            minimumResultsForSearch: 0,
             dropdownParent: $(document.body),
             language: {
                 noResults: function () { return 'No matching option'; },
@@ -76,6 +107,7 @@
     });
 
     function initAllSelects(root) {
+        stripSelect2FromLength(root);
         $(root).find('select').each(function () {
             bindSelect2($(this));
         });
@@ -83,14 +115,14 @@
 
     $(function () {
         initAllSelects(document);
+        // Extra pass after page scripts / DataTables finish
+        setTimeout(function () { stripSelect2FromLength(document); }, 0);
+        setTimeout(function () { stripSelect2FromLength(document); }, 300);
 
-        // DataTables length dropdown is created after DataTable() init
         if ($.fn.DataTable) {
             $(document).on('init.dt draw.dt', function (e) {
-                var $wrap = $(e.target).closest('.dataTables_wrapper');
-                if ($wrap.length) {
-                    initAllSelects($wrap);
-                }
+                var $wrap = $(e.target).closest('.dataTables_wrapper, .dt-container');
+                stripSelect2FromLength($wrap.length ? $wrap : document);
             });
         }
     });

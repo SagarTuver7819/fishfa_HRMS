@@ -5967,27 +5967,24 @@ body > .select2-container .select2-dropdown {
     text-align: center;
 }
 
-.dataTables_length .select2-container {
+/* DataTables length stays native — hide any leftover Select2 chrome */
+.dataTables_length .select2-container,
+.dt-length .select2-container {
+    display: none !important;
+}
+
+.dataTables_wrapper .dataTables_length select,
+.dt-container .dt-length select {
+    display: inline-block !important;
     width: auto !important;
-    min-width: 86px;
-    display: inline-block;
+    min-width: 70px;
+    height: 36px;
     margin: 0 6px;
     vertical-align: middle;
-}
-
-.dataTables_length .select2-container .select2-selection--single {
-    height: 36px !important;
-    border-radius: 8px !important;
-}
-
-.dataTables_length .select2-container--default .select2-selection--single .select2-selection__rendered {
-    line-height: 34px !important;
-    font-size: 13px;
-    padding-left: 10px !important;
-}
-
-.dataTables_length .select2-container--default .select2-selection--single .select2-selection__arrow {
-    height: 34px !important;
+    opacity: 1 !important;
+    position: static !important;
+    clip: auto !important;
+    overflow: visible !important;
 }
 
 .ops-page-card {

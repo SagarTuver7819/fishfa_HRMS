@@ -152,6 +152,16 @@ if ($isExit) {
     $baseCondition = "(e.status = 1 AND (e.date_of_exit IS NULL OR e.date_of_exit = '' OR e.date_of_exit = '0000-00-00'))";
 }
 
+require_once __DIR__ . '/../includes/company_helper.php';
+$companyIdScope = getCurrentCompanyId();
+if (function_exists('seesAllCompanies') && seesAllCompanies()) {
+    // System admin: both companies
+} elseif ($companyIdScope > 0) {
+    $baseCondition .= ' AND e.company_id = ' . (int) $companyIdScope;
+} else {
+    $baseCondition .= ' AND 1=0';
+}
+
 $where = $baseCondition;
 $types = '';
 $params = [];

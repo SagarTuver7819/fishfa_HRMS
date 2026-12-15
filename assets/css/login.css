@@ -859,3 +859,41 @@ html, body { height: 100%; }
         filter: none !important;
     }
 }
+
+/* Company Select2 — match login input look */
+.login-form .login-field:nth-child(4) { animation-delay: 0.55s; }
+.login-input-wrap .select2-container { width: 100% !important; }
+.login-input-wrap .select2-container--default .select2-selection--single {
+    height: 48px;
+    border: 1.5px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    padding-left: 28px;
+}
+.login-input-wrap .select2-container--default .select2-selection--single .select2-selection__rendered {
+    line-height: 45px;
+    padding-left: 14px;
+    color: var(--ink);
+    font: 500 14px/45px Calibri, "Calibri Light", Candara, Segoe, "Segoe UI", Arial, sans-serif;
+}
+.login-input-wrap .select2-container--default .select2-selection--single .select2-selection__placeholder {
+    color: #9ca3af;
+}
+.login-input-wrap .select2-container--default .select2-selection--single .select2-selection__arrow {
+    height: 46px;
+    right: 8px;
+}
+.login-input-wrap .select2-container--default.select2-container--focus .select2-selection--single,
+.login-input-wrap .select2-container--default.select2-container--open .select2-selection--single {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(12, 84, 160, 0.14);
+}
+.select2-container--open .select2-dropdown {
+    border-radius: 12px;
+    border-color: var(--line);
+    overflow: hidden;
+    z-index: 9999;
+}
+.select2-container--default .select2-results__option--highlighted[aria-selected] {
+    background: var(--brand);
+}

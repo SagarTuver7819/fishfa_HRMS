@@ -648,13 +648,22 @@ function saveStaffUser(array $data, $id = 0)
     }
 
     $conn = getDBConnection();
+    if (!function_exists('getCurrentCompanyId')) {
+        require_once __DIR__ . '/company_helper.php';
+    }
+    $scopeCompanyId = getCurrentCompanyId();
 
     if ($id > 0) {
-        $chk = $conn->prepare('SELECT id FROM users WHERE username = ? AND id <> ? LIMIT 1');
-        $chk->bind_param('si', $username, $id);
+        $chk = $conn->prepare(
+            'SELECT id FROM users WHERE username = ? AND id <> ?
+             AND (company_id <=> ?) LIMIT 1'
+        );
+        $chk->bind_param('sii', $username, $id, $scopeCompanyId);
     } else {
-        $chk = $conn->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
-        $chk->bind_param('s', $username);
+        $chk = $conn->prepare(
+            'SELECT id FROM users WHERE username = ? AND company_id = ? LIMIT 1'
+        );
+        $chk->bind_param('si', $username, $scopeCompanyId);
     }
     $chk->execute();
     if ($chk->get_result()->fetch_assoc()) {
@@ -712,18 +721,24 @@ function saveStaffUser(array $data, $id = 0)
         return ['ok' => true, 'id' => $id];
     }
 
+    $userCompanyId = function_exists('getWriteCompanyId') ? getWriteCompanyId() : getCurrentCompanyId();
+    if ($userCompanyId <= 0) {
+        $conn->close();
+        return ['ok' => false, 'error' => 'No company selected in session.'];
+    }
     $stmt = $conn->prepare(
-        'INSERT INTO users (username, password, full_name, role, department_id, custom_role_id, status)
-         VALUES (?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, 0), ?)'
+        'INSERT INTO users (username, password, full_name, role, department_id, custom_role_id, company_id, status)
+         VALUES (?, ?, ?, ?, NULLIF(?, 0), NULLIF(?, 0), ?, ?)'
     );
     $stmt->bind_param(
-        'ssssiii',
+        'ssssiiii',
         $username,
         $password,
         $fullName,
         $role,
         $deptBind,
         $roleBind,
+        $userCompanyId,
         $status
     );
     $ok = $stmt->execute();
@@ -1087,18 +1102,27 @@ function assignEmployeePortalLogin(array $data)
         return ['ok' => false, 'error' => 'Password is required for new login.'];
     }
 
+    if (!function_exists('getCurrentCompanyId')) {
+        require_once __DIR__ . '/company_helper.php';
+    }
+    $userCompanyId = function_exists('getWriteCompanyId') ? getWriteCompanyId() : getCurrentCompanyId();
+    if ($userCompanyId <= 0) {
+        $conn->close();
+        return ['ok' => false, 'error' => 'No company selected in session.'];
+    }
     $stmt = $conn->prepare(
-        "INSERT INTO users (username, password, full_name, role, department_id, custom_role_id, employee_id, status)
-         VALUES (?, ?, ?, 'employee', NULLIF(?, 0), ?, ?, ?)"
+        "INSERT INTO users (username, password, full_name, role, department_id, custom_role_id, employee_id, company_id, status)
+         VALUES (?, ?, ?, 'employee', NULLIF(?, 0), ?, ?, ?, ?)"
     );
     $stmt->bind_param(
-        'sssiiii',
+        'sssiiiii',
         $username,
         $password,
         $fullName,
         $deptBind,
         $customRoleId,
         $employeeId,
+        $userCompanyId,
         $status
     );
     $ok = $stmt->execute();

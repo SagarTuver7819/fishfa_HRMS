@@ -1,11 +1,14 @@
 <?php
 /**
  * DB Sync — apply schema + seeds on live (Admin only).
- * Local:  http://localhost/fishfa_rubber/db_sync.php
+ * Local:  http://localhost/fishfa_HRMS/db_sync.php
  * Live:   https://<your-hrms-domain>/db_sync.php
  * Bulk employee logins (Office Staff):
  *   .../db_sync.php?bulk_logins=1
  *   Username = Employee Code · Password = FirstName@123
+ *
+ * Also syncs multi-company: companies, unit_branches, employee_categories,
+ * company_id on users/employees/masters, Fishfa + SJ seed, system admin.
  */
 
 require_once __DIR__ . '/config/app.php';
@@ -29,11 +32,13 @@ require_once __DIR__ . '/includes/recruitment_helper.php';
 require_once __DIR__ . '/includes/permission_helper.php';
 require_once __DIR__ . '/includes/department_head_helper.php';
 require_once __DIR__ . '/includes/canteen_helper.php';
+require_once __DIR__ . '/includes/company_helper.php';
+require_once __DIR__ . '/includes/settings.php';
 requireAdmin();
 
 $pageTitle = 'DB Sync';
 $useSidebar = true;
-$sidebarActive = 'settings';
+$sidebarActive = 'db_sync';
 
 $log = [];
 $ok = true;
@@ -66,11 +71,28 @@ function dbSyncHasTable($conn, $table)
 $conn = getDBConnection();
 
 try {
+    // ── Multi-company (run first + again after users/roles exist) ──
+    ensureCompanySettingsSchema($conn);
+    ensureCompaniesSchema($conn, true);
+    $coCount = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM companies WHERE status = 1');
+    $sysAdmin = dbSyncCount($conn, "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND status = 1 AND company_id IS NULL");
+    $log[] = 'Multi-company schema: companies + unit_branches + employee_categories.';
+    $log[] = 'company_id columns: users, employees, departments, designations, shifts, salary_components.';
+    $log[] = 'Companies active: ' . $coCount . ' · System admin (company_id NULL): ' . $sysAdmin . '.';
+    $coList = $conn->query('SELECT id, company_name, address, status FROM companies ORDER BY id ASC');
+    if ($coList) {
+        while ($co = $coList->fetch_assoc()) {
+            $log[] = 'Company #' . (int) $co['id'] . ': ' . $co['company_name']
+                . ' · status=' . (int) $co['status']
+                . (trim((string) ($co['address'] ?? '')) !== '' ? ' · address set' : '');
+        }
+    }
+
     ensureEmployeesTable($conn);
-    $log[] = 'Employees table + extra columns ready (pay_type, office fields, emergency contact name/relation, gender, blood_group, marital, photo, pf_start_date, pf contributions, family).';
+    $log[] = 'Employees table + extra columns ready (pay_type, office fields, emergency contact name/relation, gender, blood_group, marital, photo, pf_start_date, pf contributions, family, company_id).';
 
     ensureMasterTables($conn);
-    $log[] = 'Masters tables ready (incl. holidays.from/to dates). Sub Department seeded from Department names where missing.';
+    $log[] = 'Masters tables ready (incl. holidays.from/to dates, company-scoped dept/designation/shift/salary). Sub Department seeded from Department names where missing.';
 
     ensureContractorTables($conn);
     $log[] = 'Contractor tables ready (grades, products, employment, operations rate list).';
@@ -125,6 +147,35 @@ try {
 
     ensureRoleTables($conn);
     $log[] = 'Roles & permissions tables ready (custom roles, role_permissions, users.custom_role_id, users.employee_id).';
+
+    // Re-apply multi-company after users table is fully ready
+    ensureCompaniesSchema($conn, true);
+    $sysAdmin2 = dbSyncCount($conn, "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND status = 1 AND company_id IS NULL");
+    $empWithCo = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM employees WHERE company_id IS NOT NULL');
+    $empNullCo = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM employees WHERE company_id IS NULL');
+    $deptWithCo = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM departments WHERE company_id IS NOT NULL');
+    $log[] = 'Multi-company backfill: employees with company_id=' . $empWithCo
+        . ', without=' . $empNullCo
+        . '; departments with company_id=' . $deptWithCo
+        . '; system admin NULL company_id=' . $sysAdmin2 . '.';
+    $catCount = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM employee_categories WHERE status = 1');
+    $log[] = 'Employee categories (manual master, no auto-seed): ' . $catCount . ' active row(s).';
+
+    $fishfaRow = $conn->query(
+        "SELECT id FROM companies WHERE status = 1 AND company_name LIKE 'Fishfa%' ORDER BY id ASC LIMIT 1"
+    );
+    $fishfaIdSync = ($fishfaRow && ($fr = $fishfaRow->fetch_assoc())) ? (int) $fr['id'] : 0;
+    if ($fishfaIdSync > 0) {
+        companySeedFishfaUnitBranches($conn, $fishfaIdSync);
+        $ubFishfa = dbSyncCount(
+            $conn,
+            'SELECT COUNT(*) AS c FROM unit_branches WHERE status = 1 AND company_id = ' . $fishfaIdSync
+        );
+        $log[] = 'Fishfa unit branches (company_id=' . $fishfaIdSync . '): ' . $ubFishfa
+            . ' — Unit-1 Plant & Corporate Office, Unit-3 Crumb Chhapra, rCB Balsar.';
+    } else {
+        $log[] = 'Fishfa company not found — unit branches skipped.';
+    }
 
     ensureDepartmentHeadTables($conn);
     $log[] = 'Department heads + seeded roles ready (HR_HEAD, PAYROLL_HEAD, DEPT_HEAD, OFFICE_STAFF).';
@@ -212,9 +263,40 @@ try {
         'employees.canteen_use' => dbSyncHasColumn($conn, 'employees', 'canteen_use'),
         'canteen_meal_orders table' => dbSyncHasTable($conn, 'canteen_meal_orders'),
         'canteen_guest_orders table' => dbSyncHasTable($conn, 'canteen_guest_orders'),
+        // Multi-company
+        'companies table' => dbSyncHasTable($conn, 'companies'),
+        'unit_branches table' => dbSyncHasTable($conn, 'unit_branches'),
+        'employee_categories table' => dbSyncHasTable($conn, 'employee_categories'),
+        'users.company_id' => dbSyncHasColumn($conn, 'users', 'company_id'),
+        'employees.company_id' => dbSyncHasColumn($conn, 'employees', 'company_id'),
+        'departments.company_id' => dbSyncHasColumn($conn, 'departments', 'company_id'),
+        'designations.company_id' => dbSyncHasColumn($conn, 'designations', 'company_id'),
+        'shifts.company_id' => dbSyncHasColumn($conn, 'shifts', 'company_id'),
+        'salary_components.company_id' => dbSyncHasColumn($conn, 'salary_components', 'company_id'),
+        'companies.Fishfa seeded' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM companies WHERE status=1 AND company_name LIKE 'Fishfa%'") > 0,
+        'companies.SJ seeded' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM companies WHERE status=1 AND company_name LIKE 'SJ%'") > 0,
+        'Fishfa unit branches (3)' => dbSyncCount(
+            $conn,
+            "SELECT COUNT(*) AS c FROM unit_branches ub
+             INNER JOIN companies c ON c.id = ub.company_id
+             WHERE ub.status=1 AND c.company_name LIKE 'Fishfa%'"
+        ) >= 3,
+        'Fishfa categories (7)' => dbSyncCount(
+            $conn,
+            "SELECT COUNT(*) AS c FROM employee_categories ec
+             INNER JOIN companies c ON c.id = ec.company_id
+             WHERE ec.status=1 AND c.company_name LIKE 'Fishfa%'"
+        ) >= 7,
+        'system admin (company_id NULL)' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM users WHERE role='admin' AND status=1 AND company_id IS NULL") > 0,
     ];
 
     $counts = [
+        'Companies (active)' => dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM companies WHERE status = 1'),
+        'Unit Branches' => dbSyncHasTable($conn, 'unit_branches') ? dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM unit_branches WHERE status = 1') : 0,
+        'Employee Categories' => dbSyncHasTable($conn, 'employee_categories') ? dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM employee_categories WHERE status = 1') : 0,
+        'Employees with company_id' => dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM employees WHERE company_id IS NOT NULL'),
+        'Departments with company_id' => dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM departments WHERE company_id IS NOT NULL'),
+        'System admins (all companies)' => dbSyncCount($conn, "SELECT COUNT(*) AS c FROM users WHERE role='admin' AND status=1 AND company_id IS NULL"),
         'Departments' => dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM departments WHERE status = 1'),
         'Sub Departments' => dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM sub_departments WHERE status = 1'),
         'Contractor Products' => dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM contractor_products WHERE status = 1'),
@@ -256,8 +338,8 @@ require_once __DIR__ . '/includes/header.php';
         <div class="form-page-header">
             <h1><?php echo $ok ? 'DB Sync complete' : 'DB Sync finished with issues'; ?></h1>
             <p>
-                Safe re-run for live. Creates missing tables/columns · seeds PL/SL/DL/LWP/C-Off ·
-                attendance late/early flex · leave attachments · leave balances for current year.
+                Safe re-run for live. Creates missing tables/columns · multi-company (Fishfa + SJ) ·
+                seeds PL/SL/DL/LWP/C-Off · attendance late/early flex · leave attachments · leave balances.
             </p>
         </div>
 

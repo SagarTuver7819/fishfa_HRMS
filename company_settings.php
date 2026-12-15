@@ -8,6 +8,7 @@ require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/settings.php';
+require_once __DIR__ . '/includes/company_helper.php';
 
 requireLogin();
 
@@ -19,24 +20,41 @@ if (!isAdmin()) {
 $conn = getDBConnection();
 ensureCompanySettingsSchema($conn);
 
+$currentCompanyId = getCurrentCompanyId();
+if ($currentCompanyId <= 0) {
+    $fr = $conn->query('SELECT id FROM companies WHERE status = 1 ORDER BY id ASC LIMIT 1');
+    if ($fr && ($r = $fr->fetch_assoc())) {
+        $currentCompanyId = (int) $r['id'];
+        $_SESSION['company_id'] = $currentCompanyId;
+    }
+}
+
 $current = [
     'company_name'    => 'Fishfa Rubbers Limited',
     'login_logo'      => null,
     'dashboard_logo'  => null,
     'header_details'  => '',
     'footer_details'  => '',
+    'address'         => '',
 ];
 
-$res = $conn->query(
-    "SELECT company_name, login_logo, dashboard_logo, company_logo, header_details, footer_details
-     FROM company_settings WHERE id = 1 LIMIT 1"
-);
-if ($res && $row = $res->fetch_assoc()) {
-    $current['company_name']   = $row['company_name'];
-    $current['login_logo']     = !empty($row['login_logo']) ? $row['login_logo'] : $row['company_logo'];
-    $current['dashboard_logo'] = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : $row['company_logo'];
-    $current['header_details'] = (string) ($row['header_details'] ?? '');
-    $current['footer_details'] = (string) ($row['footer_details'] ?? '');
+if ($currentCompanyId > 0) {
+    $stmtCur = $conn->prepare(
+        "SELECT company_name, address, login_logo, dashboard_logo, company_logo, header_details, footer_details
+         FROM companies WHERE id = ? LIMIT 1"
+    );
+    $stmtCur->bind_param('i', $currentCompanyId);
+    $stmtCur->execute();
+    $row = $stmtCur->get_result()->fetch_assoc();
+    $stmtCur->close();
+    if ($row) {
+        $current['company_name']   = $row['company_name'];
+        $current['address']        = (string) ($row['address'] ?? '');
+        $current['login_logo']     = !empty($row['login_logo']) ? $row['login_logo'] : $row['company_logo'];
+        $current['dashboard_logo'] = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : $row['company_logo'];
+        $current['header_details'] = (string) ($row['header_details'] ?? '');
+        $current['footer_details'] = (string) ($row['footer_details'] ?? '');
+    }
 }
 
 $message = '';
@@ -159,7 +177,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            $stmt = $conn->prepare(
+            $legacy = $dashLogo;
+            $ok = false;
+            if ($currentCompanyId > 0) {
+                $addressVal = trim($_POST['address'] ?? (string) ($current['address'] ?? ''));
+                $stmt = $conn->prepare(
+                    "UPDATE companies
+                     SET company_name = ?,
+                         address = ?,
+                         login_logo = ?,
+                         dashboard_logo = ?,
+                         company_logo = ?,
+                         header_details = ?,
+                         footer_details = ?
+                     WHERE id = ?"
+                );
+                $stmt->bind_param(
+                    'sssssssi',
+                    $companyName,
+                    $addressVal,
+                    $loginLogo,
+                    $dashLogo,
+                    $legacy,
+                    $headerDetails,
+                    $footerDetails,
+                    $currentCompanyId
+                );
+                $ok = $stmt->execute();
+                $stmt->close();
+                $_SESSION['company_name'] = $companyName;
+            }
+            $stmtLegacy = $conn->prepare(
                 "UPDATE company_settings
                  SET company_name = ?,
                      login_logo = ?,
@@ -169,8 +217,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                      footer_details = ?
                  WHERE id = 1"
             );
-            $legacy = $dashLogo;
-            $stmt->bind_param(
+            $stmtLegacy->bind_param(
                 'ssssss',
                 $companyName,
                 $loginLogo,
@@ -179,8 +226,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $headerDetails,
                 $footerDetails
             );
-            $ok = $stmt->execute();
-            $stmt->close();
+            $stmtLegacy->execute();
+            $stmtLegacy->close();
             $conn->close();
 
             if ($ok) {
@@ -200,16 +247,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if (isset($_GET['saved']) && $_GET['saved'] == '1') {
     $message = 'Company settings saved successfully.';
     $messageType = 'success';
-    $res = $conn->query(
-        "SELECT company_name, login_logo, dashboard_logo, company_logo, header_details, footer_details
-         FROM company_settings WHERE id = 1 LIMIT 1"
-    );
-    if ($res && $row = $res->fetch_assoc()) {
-        $current['company_name']   = $row['company_name'];
-        $current['login_logo']     = !empty($row['login_logo']) ? $row['login_logo'] : $row['company_logo'];
-        $current['dashboard_logo'] = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : $row['company_logo'];
-        $current['header_details'] = (string) ($row['header_details'] ?? '');
-        $current['footer_details'] = (string) ($row['footer_details'] ?? '');
+    if ($currentCompanyId > 0) {
+        $stmtR = $conn->prepare(
+            "SELECT company_name, address, login_logo, dashboard_logo, company_logo, header_details, footer_details
+             FROM companies WHERE id = ? LIMIT 1"
+        );
+        $stmtR->bind_param('i', $currentCompanyId);
+        $stmtR->execute();
+        $row = $stmtR->get_result()->fetch_assoc();
+        $stmtR->close();
+        if ($row) {
+            $current['company_name']   = $row['company_name'];
+            $current['address']        = (string) ($row['address'] ?? '');
+            $current['login_logo']     = !empty($row['login_logo']) ? $row['login_logo'] : $row['company_logo'];
+            $current['dashboard_logo'] = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : $row['company_logo'];
+            $current['header_details'] = (string) ($row['header_details'] ?? '');
+            $current['footer_details'] = (string) ($row['footer_details'] ?? '');
+        }
     }
 }
 
@@ -259,6 +313,12 @@ $previewDash = (!empty($current['dashboard_logo']) && file_exists(__DIR__ . '/' 
                     <label for="company_name">Company Name</label>
                     <input type="text" id="company_name" name="company_name" class="form-control"
                            value="<?php echo htmlspecialchars($current['company_name'] ?? 'Fishfa Rubbers Limited'); ?>" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="address">Address</label>
+                    <textarea id="address" name="address" class="form-control" rows="3"
+                              placeholder="Company address"><?php echo htmlspecialchars($current['address'] ?? ''); ?></textarea>
                 </div>
 
                 <div class="logo-split-grid">

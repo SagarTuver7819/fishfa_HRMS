@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/company_helper.php';
 
 /**
  * Ensure company_settings table has login + dashboard logo columns
@@ -67,17 +68,24 @@ function ensureCompanySettingsSchema($conn)
            AND company_logo IS NOT NULL
            AND company_logo <> ''"
     );
+
+    ensureCompaniesSchema($conn);
 }
 
 /**
- * Get company settings
+ * Get company settings for current session company (or first active / legacy fallback)
  */
 function getCompanySettings()
 {
-    static $settings = null;
+    static $cache = [];
 
-    if ($settings !== null) {
-        return $settings;
+    $companyId = 0;
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $companyId = (int) ($_SESSION['company_id'] ?? 0);
+    }
+    $cacheKey = (string) $companyId;
+    if (isset($cache[$cacheKey])) {
+        return $cache[$cacheKey];
     }
 
     $defaultLogo = 'assets/images/logo-placeholder.svg';
@@ -85,10 +93,16 @@ function getCompanySettings()
         'company_name'    => 'Fishfa Rubbers Limited',
         'login_logo'      => $defaultLogo,
         'dashboard_logo'  => $defaultLogo,
-        'company_logo'    => $defaultLogo, // legacy
+        'company_logo'    => $defaultLogo,
         'header_details'  => '',
         'footer_details'  => '',
+        'address'         => '',
+        'id'              => 0,
     ];
+
+    if ($companyId <= 0 && session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['is_system_admin'])) {
+        $settings['company_name'] = (string) ($_SESSION['company_name'] ?? 'All Companies');
+    }
 
     $conn = @getDBConnection();
     if (!$conn) {
@@ -97,18 +111,41 @@ function getCompanySettings()
 
     ensureCompanySettingsSchema($conn);
 
-    $result = $conn->query(
-        "SELECT company_name, company_logo, login_logo, dashboard_logo, header_details, footer_details
-         FROM company_settings WHERE id = 1 LIMIT 1"
-    );
+    $row = null;
+    if ($companyId > 0) {
+        $stmt = $conn->prepare(
+            "SELECT id, company_name, address, company_logo, login_logo, dashboard_logo, header_details, footer_details
+             FROM companies WHERE id = ? LIMIT 1"
+        );
+        $stmt->bind_param('i', $companyId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+    }
+    if (!$row) {
+        $result = $conn->query(
+            "SELECT id, company_name, address, company_logo, login_logo, dashboard_logo, header_details, footer_details
+             FROM companies WHERE status = 1 ORDER BY id ASC LIMIT 1"
+        );
+        $row = $result ? $result->fetch_assoc() : null;
+    }
+    if (!$row) {
+        $result = $conn->query(
+            "SELECT company_name, company_logo, login_logo, dashboard_logo, header_details, footer_details
+             FROM company_settings WHERE id = 1 LIMIT 1"
+        );
+        $row = $result ? $result->fetch_assoc() : null;
+    }
 
-    if ($result && $row = $result->fetch_assoc()) {
+    if ($row) {
         if (!empty($row['company_name'])) {
             $settings['company_name'] = $row['company_name'];
         }
+        $settings['id'] = (int) ($row['id'] ?? 0);
+        $settings['address'] = trim((string) ($row['address'] ?? ''));
 
-        $login = !empty($row['login_logo']) ? $row['login_logo'] : $row['company_logo'];
-        $dash  = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : $row['company_logo'];
+        $login = !empty($row['login_logo']) ? $row['login_logo'] : ($row['company_logo'] ?? '');
+        $dash  = !empty($row['dashboard_logo']) ? $row['dashboard_logo'] : ($row['company_logo'] ?? '');
 
         if (!empty($login) && file_exists(__DIR__ . '/../' . $login)) {
             $settings['login_logo'] = $login;
@@ -122,6 +159,7 @@ function getCompanySettings()
     }
 
     $conn->close();
+    $cache[$cacheKey] = $settings;
     return $settings;
 }
 

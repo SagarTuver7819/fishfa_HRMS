@@ -30,6 +30,7 @@ if (isset($_GET['msg'])) {
 
 $colCount = 1 + count($master['list_columns']) + 1; // Sr + cols + Action
 $actionColIndex = $colCount - 1;
+$allowImport = !isset($master['allow_import']) || !empty($master['allow_import']);
 ?>
 
 <main class="dashboard-main">
@@ -39,9 +40,11 @@ $actionColIndex = $colCount - 1;
         </a>
         <div class="toolbar-actions">
             <?php if (canAccess('masters', 'add')): ?>
+            <?php if ($allowImport): ?>
             <a href="<?php echo htmlspecialchars($masterImportUrl); ?>" class="btn-secondary">
                 <i class="fa-solid fa-file-import"></i> Import
             </a>
+            <?php endif; ?>
             <a href="<?php echo htmlspecialchars($masterAddUrl); ?>" class="btn-primary">
                 <i class="fa-solid fa-plus"></i> Add <?php echo htmlspecialchars($master['singular']); ?>
             </a>
@@ -56,7 +59,7 @@ $actionColIndex = $colCount - 1;
             </div>
             <div>
                 <h1><?php echo htmlspecialchars($master['title']); ?></h1>
-                <p>Add · Edit · Delete · Import · Server-side loading</p>
+                <p><?php echo $allowImport ? 'Add · Edit · Delete · Import · Server-side loading' : 'Add · Edit · Delete · Server-side loading'; ?></p>
             </div>
         </div>
     </div>

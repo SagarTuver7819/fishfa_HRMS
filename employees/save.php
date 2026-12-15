@@ -8,10 +8,15 @@ require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
+require_once __DIR__ . '/../includes/company_helper.php';
 require_once __DIR__ . '/../includes/master_helper.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
 
 requireLogin();
+$sessionCompanyId = getWriteCompanyId();
+if ($sessionCompanyId <= 0) {
+    die('No company selected. Please log in again. <a href="' . htmlspecialchars(app_url('index.php')) . '">Login</a>');
+}
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . app_url('dashboard.php'));
@@ -174,17 +179,33 @@ $oldRow = null;
 $oldWeekOffDay = '';
 
 if ($id > 0) {
-    $oldStmt = $conn->prepare('SELECT aadhar_file, pan_file, photo_file, week_off_day, date_of_joining FROM employees WHERE id = ? LIMIT 1');
-    $oldStmt->bind_param('i', $id);
+    if (seesAllCompanies()) {
+        $oldStmt = $conn->prepare(
+            'SELECT aadhar_file, pan_file, photo_file, week_off_day, date_of_joining, company_id
+             FROM employees WHERE id = ? LIMIT 1'
+        );
+        $oldStmt->bind_param('i', $id);
+    } else {
+        $oldStmt = $conn->prepare(
+            'SELECT aadhar_file, pan_file, photo_file, week_off_day, date_of_joining, company_id
+             FROM employees WHERE id = ? AND company_id = ? LIMIT 1'
+        );
+        $oldStmt->bind_param('ii', $id, $sessionCompanyId);
+    }
     $oldStmt->execute();
     $oldRow = $oldStmt->get_result()->fetch_assoc();
     $oldStmt->close();
-    if ($oldRow) {
-        $oldAadharFile = (string) ($oldRow['aadhar_file'] ?? '');
-        $oldPanFile = (string) ($oldRow['pan_file'] ?? '');
-        $oldPhotoFile = (string) ($oldRow['photo_file'] ?? '');
-        $oldWeekOffDay = trim((string) ($oldRow['week_off_day'] ?? ''));
+    if (!$oldRow) {
+        $conn->close();
+        die('Employee not found for this company. <a href="javascript:history.back()">Go Back</a>');
     }
+    if (seesAllCompanies() && !empty($oldRow['company_id'])) {
+        $sessionCompanyId = (int) $oldRow['company_id'];
+    }
+    $oldAadharFile = (string) ($oldRow['aadhar_file'] ?? '');
+    $oldPanFile = (string) ($oldRow['pan_file'] ?? '');
+    $oldPhotoFile = (string) ($oldRow['photo_file'] ?? '');
+    $oldWeekOffDay = trim((string) ($oldRow['week_off_day'] ?? ''));
 }
 
 if ($id > 0) {
@@ -197,11 +218,11 @@ if ($id > 0) {
         decided_salary=?, reporting_head=?,         extra_note=?, week_off_day=?,
         week_off_benefits=?, holiday_benefits=?, overtime_benefits=?, main_contractor_id=?,
         status=?
-        WHERE id=?";
+        WHERE id=? AND company_id=?";
 
     $stmt = $conn->prepare($sql);
     $stmt->bind_param(
-        'sssiisssssssssssssssssssssssssssiii',
+        'sssiisssssssssssssssssssssssssssiiii',
         $empCode,
         $biometricId,
         $payType,
@@ -236,26 +257,28 @@ if ($id > 0) {
         $overtimeBen,
         $mainContractorId,
         $status,
-        $id
+        $id,
+        $sessionCompanyId
     );
 } else {
     $sql = "INSERT INTO employees (
-        employee_code, biometric_user_id, pay_type, department_id, sub_department_id, employee_name, father_husband_name,
+        employee_code, biometric_user_id, pay_type, department_id, company_id, sub_department_id, employee_name, father_husband_name,
         permanent_address, present_address, mobile_number, emergency_mobile,
         aadhar_number, pan_number, date_of_birth, designation, date_of_joining, date_of_exit,
         shift_type, shift_time, pf_deduction, uan_number,
         bank_name, bank_account_number, ifsc_code, bank_branch_address,
         decided_salary, reporting_head, extra_note, week_off_day,
         week_off_benefits, holiday_benefits, overtime_benefits, main_contractor_id, created_by, status
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),NULLIF(?,''),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?,NULLIF(?,''),NULLIF(?,''),?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
     $stmt = $conn->prepare($sql);
     $stmt->bind_param(
-        'sssiisssssssssssssssssssssssssssiii',
+        'sssiiissssssssssssssssssssssssssiiii',
         $empCode,
         $biometricId,
         $payType,
         $departmentId,
+        $sessionCompanyId,
         $subDeptId,
         $employeeName,
         $fatherName,
