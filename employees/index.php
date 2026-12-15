@@ -129,7 +129,7 @@ $excelUrl = app_url('employees/export_excel.php?view=' . $view . ($deptId > 0 ? 
                 <?php if ($isExit): ?>
                     <?php echo $isAllReport ? 'All departments · Deactive & Exited employees' : (htmlspecialchars($department['department_name']) . ' · Deactive & Exited employees'); ?>
                 <?php elseif ($isAllReport): ?>
-                    All departments · Server-side loading (fast with large data)
+                    All departments
                 <?php else: ?>
                     <?php echo htmlspecialchars($department['department_name']); ?> · Employee Listing
                 <?php endif; ?>

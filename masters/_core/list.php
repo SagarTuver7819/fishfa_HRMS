@@ -59,7 +59,7 @@ $allowImport = !isset($master['allow_import']) || !empty($master['allow_import']
             </div>
             <div>
                 <h1><?php echo htmlspecialchars($master['title']); ?></h1>
-                <p><?php echo $allowImport ? 'Add · Edit · Delete · Import · Server-side loading' : 'Add · Edit · Delete · Server-side loading'; ?></p>
+                <p><?php echo $allowImport ? 'Add · Edit · Delete · Import' : 'Add · Edit · Delete'; ?></p>
             </div>
         </div>
     </div>
