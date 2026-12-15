@@ -63,17 +63,23 @@ if ($empId > 0) {
 }
 
 $department = $deptId > 0 ? getDepartmentById($deptId) : null;
-if (!$department) {
+// Edit must have a valid department; Add can open without one (pick on form)
+if ($empId > 0 && !$department) {
     header('Location: ' . app_url('dashboard.php'));
     exit;
+}
+if ($empId <= 0 && $deptId > 0 && !$department) {
+    // Stale department_id in URL — still allow add, clear dept
+    $deptId = 0;
+    $department = null;
 }
 
 $pageTitle = $employee ? 'Edit Employee' : 'Add Employee';
 
 $useSidebar = true;
-$sidebarMode = $fromContractor ? 'contractor' : 'department';
+$sidebarMode = $fromContractor ? 'contractor' : ($deptId > 0 ? 'department' : 'employees');
 $sidebarDeptId = $deptId;
-$sidebarActive = $fromContractor ? 'contractor_employees' : 'join_employee';
+$sidebarActive = $fromContractor ? 'contractor_employees' : ($deptId > 0 ? 'join_employee' : 'all_employees');
 $extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css'];
 $extraJs = [
     'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
@@ -155,13 +161,15 @@ $ob = empField($employee, 'overtime_benefits', 'No');
     <div class="page-toolbar flex-between">
         <a href="<?php echo $fromContractor
             ? app_url('contractor/employees/index.php')
-            : app_url('employees/index.php?department_id=' . (int) $deptId); ?>" class="back-link">
+            : app_url('employees/index.php' . ($deptId > 0 ? ('?department_id=' . (int) $deptId) : '')); ?>" class="back-link">
             <i class="fa-solid fa-arrow-left"></i>
             <?php echo $fromContractor ? 'Back to Contractor Employee' : 'Back to Employee List'; ?>
         </a>
+        <?php if ($deptId > 0): ?>
         <a href="<?php echo app_url('department.php?id=' . (int) $deptId); ?>" class="btn-secondary">
             <i class="fa-solid fa-puzzle-piece"></i> Module Boxes
         </a>
+        <?php endif; ?>
     </div>
 
     <div class="form-page-card emp-join-card">
@@ -175,8 +183,12 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                 <div class="emp-form-header-text">
                     <h1><?php echo $employee ? 'Edit Employee' : 'Add Employee'; ?></h1>
                     <p>
-                        Same form for Add &amp; Edit · Hierarchy-wise sections ·
-                        Department: <strong><?php echo htmlspecialchars($department['department_name']); ?></strong>
+                        Same form for Add &amp; Edit · Hierarchy-wise sections
+                        <?php if ($department): ?>
+                            · Department: <strong><?php echo htmlspecialchars($department['department_name']); ?></strong>
+                        <?php else: ?>
+                            · Select Department in Job Description below
+                        <?php endif; ?>
                     </p>
                 </div>
                 <div class="emp-code-header">
@@ -401,10 +413,11 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                 <div class="form-grid form-grid-3">
                     <div class="form-group"><label>21. Department</label>
                         <select name="department_id" id="empDepartmentId" class="form-control" required>
+                            <option value="">— Select Department —</option>
                             <?php foreach ($departments as $dept): ?>
                                 <option value="<?php echo (int) $dept['id']; ?>"
                                         data-on-field="<?php echo isSalesOnFieldDepartment($dept) ? '1' : '0'; ?>"
-                                        <?php echo ((int) $dept['id'] === $deptId) ? 'selected' : ''; ?>>
+                                        <?php echo ($deptId > 0 && (int) $dept['id'] === $deptId) ? 'selected' : ''; ?>>
                                     <?php echo htmlspecialchars($dept['department_name']); ?>
                                 </option>
                             <?php endforeach; ?>
@@ -813,7 +826,7 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                 </button>
                 <a href="<?php echo $fromContractor
                     ? app_url('contractor/employees/index.php')
-                    : app_url('employees/index.php?department_id=' . (int) $deptId); ?>" class="btn-secondary">Cancel</a>
+                    : app_url('employees/index.php' . ($deptId > 0 ? ('?department_id=' . (int) $deptId) : '')); ?>" class="btn-secondary">Cancel</a>
             </div>
         </form>
     </div>

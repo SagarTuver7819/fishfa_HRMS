@@ -114,7 +114,7 @@ $excelUrl = app_url('employees/export_excel.php?view=' . $view . ($deptId > 0 ? 
                     <i class="fa-solid fa-cloud-arrow-down"></i> Sync from Reference
                 </a>
             <?php endif; ?>
-            <?php if ($deptId > 0 && canAccess('employees', 'add', $deptId)): ?>
+            <?php if (!$isExit && canAccess('employees', 'add', $deptId)): ?>
                 <a href="<?php echo htmlspecialchars($addUrl); ?>" class="btn-primary">
                     <i class="fa-solid fa-plus"></i> Add Employee
                 </a>
