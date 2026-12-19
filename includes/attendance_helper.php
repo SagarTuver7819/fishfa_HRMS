@@ -104,7 +104,9 @@ function ensureAttendanceTables($conn = null)
 function attendanceNormalizeHeader($h)
 {
     $h = strtolower(trim((string) $h));
+    $h = str_replace(['*', '(required)', 'required'], '', $h);
     $h = str_replace([' ', '-'], '_', $h);
+    $h = trim($h, '_');
     $map = [
         'employee_code' => 'employee_code',
         'emp_code' => 'employee_code',

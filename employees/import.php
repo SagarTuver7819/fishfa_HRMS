@@ -68,7 +68,7 @@ require_once __DIR__ . '/../includes/header.php';
         </a>
         <div class="toolbar-actions">
             <a href="<?php echo htmlspecialchars($sampleUrl); ?>" class="btn-secondary">
-                <i class="fa-solid fa-download"></i> Example Excel Template
+                <i class="fa-solid fa-download"></i> Sample Excel (with demo)
             </a>
             <?php if ($deptId > 0): ?>
                 <a href="<?php echo app_url('employees/edit.php?department_id=' . $deptId); ?>" class="btn-primary">
@@ -131,6 +131,8 @@ require_once __DIR__ . '/../includes/header.php';
             <ol style="line-height:1.7;margin:0;padding-left:18px;">
                 <li>Download the <strong>Example Excel Template</strong></li>
                 <li>Keep the header row as-is (do not rename columns)</li>
+                <li>Download the sample — it has <strong>all form fields except images</strong> and <strong>one demo row</strong></li>
+                <li>Red header with <strong style="color:#dc2626;">*</strong> = mandatory (same as Add Employee form)</li>
                 <li>Fill employee rows — <code>employee_name</code> is required</li>
                 <?php if ($department): ?>
                     <li>Department is fixed to <strong><?php echo htmlspecialchars($department['department_name']); ?></strong> — no department column needed</li>
@@ -139,6 +141,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endif; ?>
                 <li>Dates must be <strong>DD-MM-YYYY</strong> (example: 08-09-2026)</li>
                 <li>Leave <code>employee_code</code> blank to auto-generate (AS… / JW…)</li>
+                <li>Photo / Aadhar / PAN file columns are not in Excel — upload those from the employee form after import</li>
                 <li>Upload .xlsx / .xls / .csv and submit</li>
             </ol>
         </div>
@@ -160,16 +163,18 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="form-section">
                     <h3>Important Columns</h3>
                     <ul style="margin:0;padding-left:18px;line-height:1.7;">
-                        <li><code>employee_name</code> — required</li>
-                        <li><code>employee_code</code> — optional (auto if blank)</li>
-                        <li><code>pay_type</code> — Salary / Jobwork / ContractorMain</li>
+                        <li><code>employee_code *</code> — form mandatory (blank on import = auto)</li>
+                        <li><code>employee_name *</code> — required</li>
+                        <li><code>pay_type *</code> — Salary / Jobwork / ContractorMain</li>
+                        <li><code>week_off_day *</code> — e.g. Sunday</li>
                         <?php if ($department): ?>
                             <li><code>department</code> — not required (locked to <?php echo htmlspecialchars($department['department_name']); ?>)</li>
                         <?php else: ?>
-                            <li><code>department</code> — required (exact master name)</li>
+                            <li><code>department *</code> — required (exact master name)</li>
                         <?php endif; ?>
                         <li><code>date_of_joining</code> / <code>date_of_birth</code> — DD-MM-YYYY</li>
-                        <li><code>shift_type</code> — Day / Night</li>
+                        <li><code>shift</code> — exact Shift Master name</li>
+                        <li>All other form fields (family, bank, PF, office…) are in the sample</li>
                     </ul>
                 </div>
                 <div class="form-section">
@@ -182,7 +187,8 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php else: ?>
                             <li>Invalid department name → error for that row</li>
                         <?php endif; ?>
-                        <li>Other filled form fields (bank, PF, address…) are optional</li>
+                        <li>Other filled form fields (bank, PF, address, family…) are optional</li>
+                        <li>Image uploads are not imported from Excel</li>
                     </ul>
                 </div>
             </div>

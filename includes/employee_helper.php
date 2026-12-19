@@ -1745,37 +1745,72 @@ function applyEmployeeDocumentUpload($fileKey, $employeeId, $kind, $currentPath)
  * Column headers for employee Excel import / sample template
  * @param bool $omitDepartment when importing inside a fixed department page
  */
+function employeeImportMandatoryKeys($omitDepartment = false)
+{
+    $keys = ['employee_code', 'employee_name', 'pay_type', 'week_off_day'];
+    if (!$omitDepartment) {
+        $keys[] = 'department';
+    }
+    return $keys;
+}
+
+/**
+ * Employee import columns = Add Employee form fields (images / attachments excluded).
+ */
 function employeeImportHeaders($omitDepartment = false)
 {
     $headers = [
         'employee_code',
-        'biometric_user_id',
-        'pay_type',
         'employee_name',
         'father_husband_name',
-        'department',
-        'designation',
         'date_of_birth',
-        'date_of_joining',
-        'date_of_exit',
+        'gender',
+        'blood_group',
+        'marital_status',
+        'marital_remark',
+        'permanent_address',
+        'present_address',
         'mobile_number',
         'emergency_mobile',
         'emergency_contact_name',
         'emergency_contact_relation',
+        'office_email',
+        'office_mobile',
         'aadhar_number',
         'pan_number',
-        'permanent_address',
-        'present_address',
+        'pay_type',
+        'main_contractor_code',
+        'biometric_user_id',
+        'department',
+        'sub_department',
+        'designation',
+        'desk_no',
+        'canteen_use',
+        'assigned_state',
+        'assigned_location',
+        'date_of_joining',
+        'date_of_exit',
+        'status',
+        'shift',
         'shift_type',
         'shift_time',
         'pf_deduction',
+        'pf_start_date',
+        'pf_employee_contribution',
         'uan_number',
-        'bank_name',
-        'bank_account_number',
-        'ifsc_code',
-        'bank_branch_address',
         'decided_salary',
         'reporting_head',
+        'family_name_1',
+        'family_relation_1',
+        'family_occupation_1',
+        'family_name_2',
+        'family_relation_2',
+        'family_occupation_2',
+        'bank_name',
+        'bank_account_number',
+        'bank_account_number_confirm',
+        'ifsc_code',
+        'bank_branch_address',
         'week_off_day',
         'week_off_benefits',
         'holiday_benefits',
@@ -1821,11 +1856,27 @@ function employeeImportFindDepartmentId($conn, $departmentName, $fallbackDeptId 
     $fallbackDeptId = (int) $fallbackDeptId;
     $name = trim((string) $departmentName);
     if ($name !== '') {
-        $stmt = $conn->prepare(
-            "SELECT id FROM departments
-             WHERE status = 1 AND UPPER(TRIM(department_name)) = UPPER(TRIM(?))
-             LIMIT 1"
-        );
+        $sqlDept = "SELECT id FROM departments
+             WHERE status = 1 AND UPPER(TRIM(department_name)) = UPPER(TRIM(?))";
+        $deptCid = 0;
+        if (function_exists('seesAllCompanies') && !seesAllCompanies() && function_exists('getCurrentCompanyId')) {
+            $deptCid = (int) getCurrentCompanyId();
+            if ($deptCid > 0) {
+                $sqlDept .= ' AND company_id = ?';
+            }
+        }
+        $sqlDept .= ' LIMIT 1';
+        $stmt = $conn->prepare($sqlDept);
+        if ($deptCid > 0) {
+            $stmt->bind_param('si', $name, $deptCid);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($row) {
+                return (int) $row['id'];
+            }
+            return $fallbackDeptId > 0 ? $fallbackDeptId : 0;
+        }
         $stmt->bind_param('s', $name);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
@@ -1835,6 +1886,235 @@ function employeeImportFindDepartmentId($conn, $departmentName, $fallbackDeptId 
         }
     }
     return $fallbackDeptId > 0 ? $fallbackDeptId : 0;
+}
+
+function employeeImportFindSubDepartmentId($conn, $departmentId, $subName)
+{
+    $departmentId = (int) $departmentId;
+    $subName = trim((string) $subName);
+    if ($departmentId <= 0 || $subName === '') {
+        return 0;
+    }
+    $stmt = $conn->prepare(
+        'SELECT id FROM sub_departments
+         WHERE department_id = ? AND status = 1 AND UPPER(TRIM(name)) = UPPER(TRIM(?))
+         LIMIT 1'
+    );
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('is', $departmentId, $subName);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? (int) $row['id'] : 0;
+}
+
+function employeeImportFindShift($conn, $shiftLabel, $companyId = 0)
+{
+    $shiftLabel = trim((string) $shiftLabel);
+    if ($shiftLabel === '') {
+        return null;
+    }
+    $sql = 'SELECT id, name, shift_type, start_time, end_time FROM shifts WHERE status = 1
+            AND (UPPER(TRIM(name)) = UPPER(TRIM(?))
+                 OR CONCAT(TIME_FORMAT(start_time, \'%H:%i\'), \'-\', TIME_FORMAT(end_time, \'%H:%i\')) = ?
+                 OR CONCAT(TIME_FORMAT(start_time, \'%H:%i\'), \' - \', TIME_FORMAT(end_time, \'%H:%i\')) = ?)';
+    $types = 'sss';
+    $params = [$shiftLabel, $shiftLabel, $shiftLabel];
+    if ($companyId > 0) {
+        $sql .= ' AND (company_id = ? OR company_id IS NULL)';
+        $types .= 'i';
+        $params[] = $companyId;
+    }
+    $sql .= ' LIMIT 1';
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        return null;
+    }
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ?: null;
+}
+
+function employeeImportFindNamedId($conn, $table, $nameCol, $name, $extraWhere = '', $extraTypes = '', array $extraParams = [])
+{
+    $table = preg_replace('/[^a-z0-9_]/', '', $table);
+    $nameCol = preg_replace('/[^a-z0-9_]/', '', $nameCol);
+    $name = trim((string) $name);
+    if ($name === '' || $table === '' || $nameCol === '') {
+        return 0;
+    }
+    $sql = "SELECT id FROM `{$table}` WHERE status = 1 AND UPPER(TRIM(`{$nameCol}`)) = UPPER(TRIM(?)) {$extraWhere} LIMIT 1";
+    $stmt = $conn->prepare($sql);
+    if (!$stmt) {
+        return 0;
+    }
+    $types = 's' . $extraTypes;
+    $params = array_merge([$name], $extraParams);
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? (int) $row['id'] : 0;
+}
+
+function employeeImportDepartmentCompanyId($conn, $departmentId)
+{
+    $departmentId = (int) $departmentId;
+    if ($departmentId <= 0) {
+        return 0;
+    }
+    $stmt = $conn->prepare('SELECT company_id FROM departments WHERE id = ? LIMIT 1');
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('i', $departmentId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return (int) ($row['company_id'] ?? 0);
+}
+
+function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId, $companyId)
+{
+    $employeeId = (int) $employeeId;
+    $departmentId = (int) $departmentId;
+    $companyId = (int) $companyId;
+    if ($employeeId <= 0) {
+        return;
+    }
+
+    $gender = employeeImportGet($row, ['gender']);
+    if (!in_array($gender, ['Male', 'Female'], true)) {
+        $gender = '';
+    }
+    $blood = function_exists('normalizeBloodGroup')
+        ? normalizeBloodGroup(employeeImportGet($row, ['blood_group', 'bloodgroup', 'blood']))
+        : employeeImportGet($row, ['blood_group']);
+    $marital = employeeImportGet($row, ['marital_status']);
+    if (!in_array($marital, ['Married', 'Unmarried', 'Other'], true)) {
+        $marital = '';
+    }
+    $maritalRemark = ($marital === 'Other') ? employeeImportGet($row, ['marital_remark']) : '';
+    $officeEmail = employeeImportGet($row, ['office_email', 'office_mail']);
+    $officeMobile = employeeImportGet($row, ['office_mobile']);
+    $deskNo = employeeImportGet($row, ['desk_no', 'emp_desk_no']);
+    $canteen = employeeImportYesNo(employeeImportGet($row, ['canteen_use']), 'No');
+    $emgName = employeeImportGet($row, ['emergency_contact_name', 'emergency_name']);
+    $emgRel = employeeImportGet($row, ['emergency_contact_relation', 'emergency_relation']);
+    $pfStart = parseDateInput(employeeImportGet($row, ['pf_start_date'])) ?: '';
+    $pfContrib = employeeImportGet($row, ['pf_employee_contribution']);
+    $pfContrib = ($pfContrib === '' || !is_numeric(str_replace(',', '', $pfContrib)))
+        ? ''
+        : (string) (float) str_replace(',', '', $pfContrib);
+
+    $subName = employeeImportGet($row, ['sub_department', 'sub_department_name']);
+    $subId = employeeImportFindSubDepartmentId($conn, $departmentId, $subName);
+
+    $stateName = employeeImportGet($row, ['assigned_state', 'state']);
+    $locName = employeeImportGet($row, ['assigned_location', 'location']);
+    $stateId = employeeImportFindNamedId($conn, 'assigned_states', 'name', $stateName);
+    $locId = 0;
+    if ($stateId > 0 && $locName !== '') {
+        $locId = employeeImportFindNamedId(
+            $conn,
+            'assigned_locations',
+            'name',
+            $locName,
+            'AND state_id = ?',
+            'i',
+            [$stateId]
+        );
+    }
+
+    $statusRaw = strtolower(employeeImportGet($row, ['status', 'employee_status']));
+    $status = 1;
+    if (in_array($statusRaw, ['0', 'deactive', 'inactive', 'exit'], true)) {
+        $status = 0;
+    }
+
+    $contractorCode = strtoupper(employeeImportGet($row, ['main_contractor_code', 'contractor_main']));
+    $mainContractorId = 0;
+    if ($contractorCode !== '') {
+        $cst = $conn->prepare("SELECT id FROM employees WHERE status = 1 AND UPPER(TRIM(employee_code)) = ? LIMIT 1");
+        if ($cst) {
+            $cst->bind_param('s', $contractorCode);
+            $cst->execute();
+            $crow = $cst->get_result()->fetch_assoc();
+            $cst->close();
+            $mainContractorId = $crow ? (int) $crow['id'] : 0;
+        }
+    }
+
+    $sql = 'UPDATE employees SET
+        company_id = NULLIF(?, 0),
+        gender = IF(? = \'\', gender, ?),
+        blood_group = IF(? = \'\', blood_group, ?),
+        marital_status = IF(? = \'\', marital_status, ?),
+        marital_remark = ?,
+        office_email = ?,
+        office_mobile = ?,
+        desk_no = ?,
+        canteen_use = ?,
+        emergency_contact_name = IF(? = \'\', emergency_contact_name, ?),
+        emergency_contact_relation = IF(? = \'\', emergency_contact_relation, ?),
+        pf_start_date = NULLIF(?, \'\'),
+        pf_employee_contribution = NULLIF(?, \'\'),
+        sub_department_id = NULLIF(?, 0),
+        assigned_state_id = NULLIF(?, 0),
+        assigned_location_id = NULLIF(?, 0),
+        status = ?,
+        main_contractor_id = IF(? > 0, ?, main_contractor_id)
+        WHERE id = ?';
+    $up = $conn->prepare($sql);
+    if ($up) {
+        $up->bind_param(
+            'isssssssssssssssssiiiiiii',
+            $companyId,
+            $gender, $gender,
+            $blood, $blood,
+            $marital, $marital,
+            $maritalRemark,
+            $officeEmail,
+            $officeMobile,
+            $deskNo,
+            $canteen,
+            $emgName, $emgName,
+            $emgRel, $emgRel,
+            $pfStart,
+            $pfContrib,
+            $subId,
+            $stateId,
+            $locId,
+            $status,
+            $mainContractorId,
+            $mainContractorId,
+            $employeeId
+        );
+        $up->execute();
+        $up->close();
+    }
+
+    $famNames = [];
+    $famRels = [];
+    $famOccs = [];
+    for ($i = 1; $i <= 5; $i++) {
+        $fn = employeeImportGet($row, ['family_name_' . $i]);
+        $fr = employeeImportGet($row, ['family_relation_' . $i]);
+        $fo = employeeImportGet($row, ['family_occupation_' . $i]);
+        if ($fn === '' && $fr === '' && $fo === '') {
+            continue;
+        }
+        $famNames[] = $fn;
+        $famRels[] = $fr;
+        $famOccs[] = $fo;
+    }
+    if ($famNames && function_exists('saveEmployeeFamilyMembers')) {
+        saveEmployeeFamilyMembers($conn, $employeeId, $famNames, $famRels, $famOccs);
+    }
 }
 
 /**
@@ -1857,14 +2137,14 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
     $lineNo = 1; // header = 1, first data = 2
 
     $insertSql = "INSERT INTO employees (
-        employee_code, biometric_user_id, pay_type, department_id, sub_department_id, employee_name, father_husband_name,
+        employee_code, biometric_user_id, pay_type, department_id, company_id, sub_department_id, employee_name, father_husband_name,
         permanent_address, present_address, mobile_number, emergency_mobile,
         aadhar_number, pan_number, date_of_birth, designation, date_of_joining, date_of_exit,
         shift_type, shift_time, pf_deduction, uan_number,
         bank_name, bank_account_number, ifsc_code, bank_branch_address,
         decided_salary, reporting_head, extra_note, week_off_day,
         week_off_benefits, holiday_benefits, overtime_benefits, main_contractor_id, created_by, status
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)";
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)";
 
     $stmt = $conn->prepare($insertSql);
     if (!$stmt) {
@@ -1923,9 +2203,27 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         $doj = parseDateInput(employeeImportGet($row, ['date_of_joining', 'doj', 'joining_date']));
         $doe = parseDateInput(employeeImportGet($row, ['date_of_exit', 'exit_date', 'doe']));
 
-        $shiftTypeRaw = employeeImportGet($row, ['shift_type', 'shift']);
-        $shiftType = (stripos($shiftTypeRaw, 'night') !== false) ? 'Night' : 'Day';
-        $shiftTime = employeeImportGet($row, ['shift_time']);
+        $companyId = employeeImportDepartmentCompanyId($conn, $departmentId);
+        if ($companyId <= 0 && function_exists('getWriteCompanyId')) {
+            $companyId = (int) getWriteCompanyId();
+        }
+
+        $shiftLabel = employeeImportGet($row, ['shift', 'shift_name']);
+        $shiftRow = $shiftLabel !== '' ? employeeImportFindShift($conn, $shiftLabel, $companyId) : null;
+        $shiftTypeRaw = employeeImportGet($row, ['shift_type']);
+        if ($shiftRow) {
+            $shiftType = (($shiftRow['shift_type'] ?? '') === 'Night') ? 'Night' : 'Day';
+            $shiftTime = function_exists('formatShiftTimeRange') ? formatShiftTimeRange($shiftRow) : '';
+            if ($shiftTime === '') {
+                $shiftTime = (string) ($shiftRow['name'] ?? '');
+            }
+        } else {
+            if ($shiftTypeRaw === '') {
+                $shiftTypeRaw = $shiftLabel;
+            }
+            $shiftType = (stripos($shiftTypeRaw, 'night') !== false) ? 'Night' : 'Day';
+            $shiftTime = employeeImportGet($row, ['shift_time']);
+        }
         $pf = employeeImportYesNo(employeeImportGet($row, ['pf_deduction', 'pf']), 'No');
         $weekOffBen = employeeImportYesNo(employeeImportGet($row, ['week_off_benefits']), 'No');
         $holidayBen = employeeImportYesNo(employeeImportGet($row, ['holiday_benefits']), 'No');
@@ -1947,21 +2245,38 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         $uan = employeeImportGet($row, ['uan_number', 'uan']);
         $bankName = employeeImportGet($row, ['bank_name']);
         $bankAccount = employeeImportGet($row, ['bank_account_number', 'account_number']);
+        $bankConfirm = employeeImportGet($row, ['bank_account_number_confirm', 'confirm_account_number']);
+        if ($bankConfirm !== '' && $bankAccount !== '' && strtoupper($bankConfirm) !== strtoupper($bankAccount)) {
+            $errors++;
+            $errorLog[] = "Row {$lineNo}: Bank account and confirm account do not match for \"{$name}\".";
+            continue;
+        }
+        if ($bankAccount === '' && $bankConfirm !== '') {
+            $bankAccount = $bankConfirm;
+        }
         $ifsc = employeeImportGet($row, ['ifsc_code', 'ifsc']);
         $bankBranch = employeeImportGet($row, ['bank_branch_address', 'bank_branch']);
         $reporting = employeeImportGet($row, ['reporting_head', 'reporting_person']);
         $weekOffDay = employeeImportGet($row, ['week_off_day']);
+        if ($weekOffDay === '') {
+            $weekOffDay = 'Sunday';
+        }
         $extraNote = employeeImportGet($row, ['extra_note', 'remarks', 'remark']);
-        $subDeptId = 0;
+        $subDeptId = employeeImportFindSubDepartmentId(
+            $conn,
+            $departmentId,
+            employeeImportGet($row, ['sub_department', 'sub_department_name'])
+        );
         $mainContractorId = 0;
         $createdByInt = (int) $createdBy;
 
         $stmt->bind_param(
-            'sssiisssssssssssssssssssssssssssii',
+            'sssiiisssssssssssssssssssssssssssii',
             $empCode,
             $biometricId,
             $payType,
             $departmentId,
+            $companyId,
             $subDeptId,
             $name,
             $father,
@@ -1996,25 +2311,8 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
 
         if ($stmt->execute()) {
             $newId = (int) $conn->insert_id;
-            $bloodGroup = normalizeBloodGroup(employeeImportGet($row, ['blood_group', 'bloodgroup', 'blood']));
-            $genderImp = employeeImportGet($row, ['gender']);
-            if (!in_array($genderImp, ['Male', 'Female'], true)) {
-                $genderImp = '';
-            }
-            $emgName = employeeImportGet($row, ['emergency_contact_name', 'emergency_name']);
-            $emgRel = employeeImportGet($row, ['emergency_contact_relation', 'emergency_relation']);
-            if ($newId > 0 && ($bloodGroup !== '' || $genderImp !== '' || $emgName !== '' || $emgRel !== '')) {
-                $up = $conn->prepare(
-                    'UPDATE employees SET
-                        blood_group = IF(? = \'\', blood_group, ?),
-                        gender = IF(? = \'\', gender, ?),
-                        emergency_contact_name = IF(? = \'\', emergency_contact_name, ?),
-                        emergency_contact_relation = IF(? = \'\', emergency_contact_relation, ?)
-                     WHERE id = ?'
-                );
-                $up->bind_param('ssssssssi', $bloodGroup, $bloodGroup, $genderImp, $genderImp, $emgName, $emgName, $emgRel, $emgRel, $newId);
-                $up->execute();
-                $up->close();
+            if ($newId > 0) {
+                employeeImportApplyExtras($conn, $newId, $row, $departmentId, $companyId);
             }
             $success++;
         } else {

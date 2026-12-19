@@ -192,7 +192,7 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                     </p>
                 </div>
                 <div class="emp-code-header">
-                    <label for="employeeCode">Employee Code</label>
+                    <label for="employeeCode">Employee Code <span class="req">*</span></label>
                     <div class="code-input-row">
                         <input type="text" name="employee_code" id="employeeCode" class="form-control" required
                                maxlength="30" placeholder="e.g. AS0001"
@@ -212,7 +212,7 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                 <div class="emp-subhead">Identity &amp; contact</div>
                 <div class="form-grid form-grid-3">
                     <div class="form-group span-2">
-                        <label>1. Employee Name <small>(As per Aadhar)</small></label>
+                        <label>1. Employee Name <span class="req">*</span> <small>(As per Aadhar)</small></label>
                         <input type="text" name="employee_name" class="form-control" required
                                value="<?php echo htmlspecialchars(empField($employee, 'employee_name')); ?>">
                     </div>
@@ -381,7 +381,7 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                 <h3><span class="emp-sec-no">2</span><i class="fa-solid fa-briefcase"></i> Job Information</h3>
                 <div class="emp-subhead">Employment type &amp; codes</div>
                 <div class="form-grid form-grid-3">
-                    <div class="form-group"><label>17. Pay Type</label>
+                    <div class="form-group"><label>17. Pay Type <span class="req">*</span></label>
                         <?php if ($fromContractor): ?>
                             <input type="hidden" name="pay_type" id="payType" value="Jobwork">
                             <input type="text" class="form-control" value="Jobwork" readonly>
@@ -411,7 +411,7 @@ $ob = empField($employee, 'overtime_benefits', 'No');
 
                 <div class="emp-subhead">Job Description</div>
                 <div class="form-grid form-grid-3">
-                    <div class="form-group"><label>21. Department</label>
+                    <div class="form-group"><label>21. Department <span class="req">*</span></label>
                         <select name="department_id" id="empDepartmentId" class="form-control" required>
                             <option value="">— Select Department —</option>
                             <?php foreach ($departments as $dept): ?>

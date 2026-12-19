@@ -1813,6 +1813,15 @@ textarea.is-synced-addr {
     color: #334155;
 }
 
+.req,
+.employee-form .req,
+.emp-code-header .req,
+.emp-join-card .req {
+    color: #dc2626;
+    font-weight: 800;
+    margin-left: 2px;
+}
+
 .employee-form .form-control {
     padding: 10px 12px;
     font-size: 14.5px;
