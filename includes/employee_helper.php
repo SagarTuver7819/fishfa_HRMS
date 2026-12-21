@@ -1853,6 +1853,124 @@ function employeeImportGet(array $row, $keys)
     return '';
 }
 
+/**
+ * Normalise one imported row:
+ *  - header keys cleaned (punctuation/newlines removed) and common aliases mapped
+ *    (e.g. "Name As Per Aadhar" → employee_name, "DOJ (PF)" → date_of_joining, "Gross" → decided_salary …)
+ *  - "-" / "NULL" placeholders → blank (fill manually later)
+ *  - Excel date serials → dd-mm-yyyy, Wed → Wednesday, MALE → Male, MARRIED → Married
+ *  - leftover sheet columns (Unit, Category, Member ID, ESIC, …) collected into extra_note
+ */
+function employeeImportCanonRow(array $row)
+{
+    $out = [];
+    foreach ($row as $k => $v) {
+        $ck = trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower((string) $k)), '_');
+        if ($ck === '') {
+            continue;
+        }
+        $val = trim((string) $v);
+        if ($val === '-' || strcasecmp($val, 'null') === 0) {
+            $val = '';
+        }
+        if (!array_key_exists($ck, $out) || $out[$ck] === '') {
+            $out[$ck] = $val;
+        }
+    }
+
+    $alias = [
+        'name_as_per_aadhar' => 'employee_name',
+        'name_as_per_aadhaar' => 'employee_name',
+        'dob' => 'date_of_birth',
+        'doj_pf' => 'date_of_joining',
+        'doj' => 'date_of_joining',
+        'married_status' => 'marital_status',
+        'father_husbund_namename' => 'father_husband_name',
+        'father_husbund_name' => 'father_husband_name',
+        'father_husband_namename' => 'father_husband_name',
+        'uan' => 'uan_number',
+        'gross' => 'decided_salary',
+        'account_no' => 'bank_account_number',
+        'account_number' => 'bank_account_number',
+        'ifsc' => 'ifsc_code',
+        'week_off' => 'week_off_day',
+        'mobile' => 'mobile_number',
+        'aadhar' => 'aadhar_number',
+        'aadhaar_number' => 'aadhar_number',
+    ];
+    foreach ($alias as $from => $to) {
+        if (isset($out[$from]) && $out[$from] !== '' && (!isset($out[$to]) || $out[$to] === '')) {
+            $out[$to] = $out[$from];
+        }
+    }
+
+    // Excel serial dates
+    foreach (['date_of_birth', 'date_of_joining', 'date_of_exit', 'pf_start_date'] as $dk) {
+        if (!empty($out[$dk]) && is_numeric($out[$dk]) && (float) $out[$dk] > 1000 && (float) $out[$dk] < 100000) {
+            $out[$dk] = gmdate('d-m-Y', (int) round(((float) $out[$dk] - 25569) * 86400));
+        }
+    }
+
+    // Gender / marital / week-off clean-up
+    if (!empty($out['gender'])) {
+        $g = strtolower($out['gender']);
+        $out['gender'] = ($g === 'male' || $g === 'm') ? 'Male' : (($g === 'female' || $g === 'f') ? 'Female' : '');
+    }
+    if (!empty($out['marital_status'])) {
+        $m = strtolower(str_replace([' ', '-', '_'], '', $out['marital_status']));
+        if ($m === 'married') {
+            $out['marital_status'] = 'Married';
+        } elseif ($m === 'unmarried' || $m === 'single') {
+            $out['marital_status'] = 'Unmarried';
+        } elseif ($m === 'other') {
+            $out['marital_status'] = 'Other';
+        } else {
+            $out['marital_status'] = '';
+        }
+    }
+    if (!empty($out['week_off_day'])) {
+        $days = ['mon' => 'Monday', 'tue' => 'Tuesday', 'wed' => 'Wednesday', 'thu' => 'Thursday',
+            'fri' => 'Friday', 'sat' => 'Saturday', 'sun' => 'Sunday'];
+        $d3 = strtolower(substr($out['week_off_day'], 0, 3));
+        if (isset($days[$d3])) {
+            $out['week_off_day'] = $days[$d3];
+        }
+    }
+
+    // PF defaults when UAN present
+    if (!empty($out['uan_number'])) {
+        if (empty($out['pf_deduction'])) {
+            $out['pf_deduction'] = 'Yes';
+        }
+        if (empty($out['pf_start_date']) && !empty($out['date_of_joining'])) {
+            $out['pf_start_date'] = $out['date_of_joining'];
+        }
+    }
+
+    // Columns without an employee field → extra_note
+    if (empty($out['extra_note'])) {
+        $noteMap = [
+            'unit_branchies' => 'Unit', 'category' => 'Category', 'sheet' => 'Sheet',
+            'member_id' => 'PF Member ID', 'esic_ip' => 'ESIC IP', 'tata_ghi_number' => 'TATA GHI',
+            'basic_da' => 'Basic & DA',
+        ];
+        $parts = [];
+        foreach ($noteMap as $nk => $label) {
+            if (!empty($out[$nk])) {
+                $parts[] = $label . ': ' . $out[$nk];
+            }
+        }
+        if (!empty($out['gross'])) {
+            $parts[] = 'Gross: ' . $out['gross'];
+        }
+        if ($parts) {
+            $out['extra_note'] = implode(' | ', $parts);
+        }
+    }
+
+    return $out;
+}
+
 function employeeImportFindDepartmentId($conn, $departmentName, $fallbackDeptId = 0)
 {
     $fallbackDeptId = (int) $fallbackDeptId;
@@ -2252,6 +2370,7 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
 
     foreach ($rows as $row) {
         $lineNo++;
+        $row = employeeImportCanonRow($row);
         $name = employeeImportGet($row, ['employee_name', 'name']);
         if ($name === '') {
             // empty row
