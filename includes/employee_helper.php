@@ -2342,6 +2342,12 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
     if (function_exists('ensureMasterTables')) {
         ensureMasterTables($conn);
     }
+    // New employees continue from the last existing id (after deletes AUTO_INCREMENT may be far ahead)
+    $maxRes = $conn->query('SELECT COALESCE(MAX(id), 0) AS m FROM employees');
+    $nextId = $maxRes ? ((int) ($maxRes->fetch_assoc()['m'] ?? 0)) + 1 : 0;
+    if ($nextId > 0) {
+        $conn->query('ALTER TABLE employees AUTO_INCREMENT = ' . $nextId);
+    }
     $ext = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
     $rows = attendanceReadSpreadsheet($filePath, $ext);
 
