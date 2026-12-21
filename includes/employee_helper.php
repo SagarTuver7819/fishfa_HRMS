@@ -2120,6 +2120,77 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
 }
 
 /**
+ * Import helper: create the department master if it does not exist yet. Returns department id (0 on failure).
+ */
+function employeeImportEnsureDepartment($conn, $name, $companyId)
+{
+    $name = trim((string) $name);
+    $companyId = (int) $companyId;
+    if ($name === '') {
+        return 0;
+    }
+    $icon = 'fa-building';
+    $color = '#0c54a0';
+    $stmt = $conn->prepare(
+        'INSERT INTO departments (department_name, icon_class, icon_color, sort_order, status, company_id)
+         VALUES (?, ?, ?, 0, 1, NULLIF(?, 0))'
+    );
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('sssi', $name, $icon, $color, $companyId);
+    $ok = $stmt->execute();
+    $id = $ok ? (int) $conn->insert_id : 0;
+    $stmt->close();
+    return $id;
+}
+
+/**
+ * Import helper: create the designation master if missing (matched case-insensitively per company).
+ * @return bool true when a new master row was created
+ */
+function employeeImportEnsureDesignation($conn, $name, $companyId)
+{
+    static $seen = [];
+    $name = trim((string) $name);
+    $companyId = (int) $companyId;
+    if ($name === '') {
+        return false;
+    }
+    $key = $companyId . '|' . mb_strtolower($name);
+    if (isset($seen[$key])) {
+        return false;
+    }
+    $seen[$key] = true;
+
+    $chk = $conn->prepare(
+        'SELECT id FROM designations
+         WHERE LOWER(TRIM(name)) = LOWER(TRIM(?)) AND (company_id = ? OR company_id IS NULL OR ? = 0) LIMIT 1'
+    );
+    if (!$chk) {
+        return false;
+    }
+    $chk->bind_param('sii', $name, $companyId, $companyId);
+    $chk->execute();
+    $exists = $chk->get_result()->fetch_assoc();
+    $chk->close();
+    if ($exists) {
+        return false;
+    }
+    $ins = $conn->prepare(
+        "INSERT INTO designations (code, name, description, sort_order, status, company_id)
+         VALUES ('', ?, '', 0, 1, NULLIF(?, 0))"
+    );
+    if (!$ins) {
+        return false;
+    }
+    $ins->bind_param('si', $name, $companyId);
+    $ok = $ins->execute();
+    $ins->close();
+    return (bool) $ok;
+}
+
+/**
  * Allow employees.department_id = NULL (import with missing department; fix later manually).
  */
 function employeeEnsureDepartmentNullable($conn)
@@ -2147,6 +2218,12 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
     require_once __DIR__ . '/date_helper.php';
 
     ensureEmployeesTable($conn);
+    if (!function_exists('ensureMasterTables')) {
+        require_once __DIR__ . '/master_helper.php';
+    }
+    if (function_exists('ensureMasterTables')) {
+        ensureMasterTables($conn);
+    }
     $ext = strtolower(pathinfo((string) $originalName, PATHINFO_EXTENSION));
     $rows = attendanceReadSpreadsheet($filePath, $ext);
 
@@ -2154,6 +2231,8 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
     $skipped = 0;
     $errors = 0;
     $errorLog = [];
+    $createdDepartments = [];
+    $createdDesignations = [];
     $lineNo = 1; // header = 1, first data = 2
 
     $insertSql = "INSERT INTO employees (
@@ -2192,9 +2271,18 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         } else {
             $departmentId = employeeImportFindDepartmentId($conn, $deptName, 0);
         }
+        if ($departmentId <= 0 && $deptName !== '' && (int) $defaultDeptId <= 0) {
+            // Department master missing (e.g. fresh live DB) → create it automatically
+            $wcid = function_exists('getWriteCompanyId') ? (int) getWriteCompanyId() : 0;
+            $newDeptId = employeeImportEnsureDepartment($conn, $deptName, $wcid);
+            if ($newDeptId > 0) {
+                $departmentId = $newDeptId;
+                $createdDepartments[mb_strtolower($deptName)] = $deptName;
+            }
+        }
         if ($departmentId <= 0) {
             $departmentId = null; // relaxed: NULL, fill manually
-            $errorLog[] = "Row {$lineNo}: Department \"{$deptName}\" not found for \"{$name}\" — saved without department.";
+            $errorLog[] = "Row {$lineNo}: Department \"{$deptName}\" blank/invalid for \"{$name}\" — saved without department.";
         }
 
         $payType = normalizePayType(employeeImportGet($row, ['pay_type', 'type', 'punch_type']) ?: 'Salary');
@@ -2254,6 +2342,9 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
 
         $father = employeeImportGet($row, ['father_husband_name', 'father_name', 'husband_name']);
         $designation = employeeImportGet($row, ['designation']);
+        if ($designation !== '' && employeeImportEnsureDesignation($conn, $designation, (int) $companyId)) {
+            $createdDesignations[mb_strtolower($designation)] = $designation;
+        }
         $mobile = employeeImportGet($row, ['mobile_number', 'mobile']);
         $emergency = employeeImportGet($row, ['emergency_mobile', 'emergency']);
         $aadhar = employeeImportGet($row, ['aadhar_number', 'aadhar']);
@@ -2347,6 +2438,8 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         'skipped' => $skipped,
         'errors' => $errors,
         'error_log' => $errorLog,
+        'created_departments' => array_values($createdDepartments),
+        'created_designations' => array_values($createdDesignations),
     ];
 }
 

@@ -108,6 +108,14 @@ require_once __DIR__ . '/../includes/header.php';
                 Added: <strong><?php echo (int) $result['success']; ?></strong>,
                 Skipped: <strong><?php echo (int) $result['skipped']; ?></strong>,
                 Errors: <strong><?php echo (int) $result['errors']; ?></strong>
+                <?php if (!empty($result['created_departments'])): ?>
+                    <br>New departments added to master (<?php echo count($result['created_departments']); ?>):
+                    <strong><?php echo htmlspecialchars(implode(', ', $result['created_departments'])); ?></strong>
+                <?php endif; ?>
+                <?php if (!empty($result['created_designations'])): ?>
+                    <br>New designations added to master (<?php echo count($result['created_designations']); ?>):
+                    <strong><?php echo htmlspecialchars(implode(', ', $result['created_designations'])); ?></strong>
+                <?php endif; ?>
             </div>
             <?php if (!empty($result['error_log'])): ?>
                 <div class="form-section">
