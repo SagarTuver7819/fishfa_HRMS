@@ -3117,6 +3117,29 @@ body > .select2-container--open {
     background: #f3f7fc !important;
 }
 
+/* Required data missing (e.g. after import) → soft highlight, fix manually */
+#employeesTable tbody tr.emp-incomplete > td {
+    background: #fff4e0 !important;
+}
+#employeesTable tbody tr.emp-incomplete > td:first-child {
+    box-shadow: inset 3px 0 0 #f59e0b;
+}
+#employeesTable tbody tr.emp-incomplete:hover > td {
+    background: #ffe9c2 !important;
+}
+.missing-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
 .emp-name-link {
     color: #1f2937;
     font-weight: 700;
@@ -4707,6 +4730,10 @@ body.related-doc-lightbox-open {
     border-radius: 10px !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
     color: #333 !important;
+}
+/* hide DataTables default 3-dot loader, keep our spinner + text only */
+.dataTables_processing > div:not(:first-child) {
+    display: none !important;
 }
 
 @media (max-width: 640px) {

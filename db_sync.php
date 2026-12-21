@@ -89,7 +89,7 @@ try {
     }
 
     ensureEmployeesTable($conn);
-    $log[] = 'Employees table + extra columns ready (pay_type, office fields, emergency contact name/relation, gender, blood_group, marital, photo, pf_start_date, pf contributions, family, company_id).';
+    $log[] = 'Employees table + extra columns ready (pay_type, office fields, emergency contact name/relation, gender, blood_group, marital, photo, pf_start_date, pf contributions, family, company_id, import_source = excel marker, department_id nullable for import-then-fix).';
 
     ensureMasterTables($conn);
     $log[] = 'Masters tables ready (incl. holidays.from/to dates, company-scoped dept/designation/shift/salary). Sub Department seeded from Department names where missing.';
@@ -198,6 +198,12 @@ try {
     $checks = [
         'sub_departments table' => dbSyncHasTable($conn, 'sub_departments'),
         'employees.sub_department_id' => dbSyncHasColumn($conn, 'employees', 'sub_department_id'),
+        'employees.import_source' => dbSyncHasColumn($conn, 'employees', 'import_source'),
+        'employees.department_id nullable' => (function () use ($conn) {
+            $r = $conn->query("SHOW COLUMNS FROM employees LIKE 'department_id'");
+            $c = $r ? $r->fetch_assoc() : null;
+            return $c && strtoupper((string) ($c['Null'] ?? '')) === 'YES';
+        })(),
         'employees.pf_start_date' => dbSyncHasColumn($conn, 'employees', 'pf_start_date'),
         'employees.pf_employee_contribution' => dbSyncHasColumn($conn, 'employees', 'pf_employee_contribution'),
         'employees.pf_employer_contribution' => dbSyncHasColumn($conn, 'employees', 'pf_employer_contribution'),

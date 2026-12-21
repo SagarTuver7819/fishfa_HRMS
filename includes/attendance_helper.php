@@ -211,6 +211,9 @@ function attendanceReadCsv($filePath)
     $rows = [];
     while (($data = fgetcsv($fh)) !== false) {
         if ($headers === null) {
+            if (isset($data[0])) {
+                $data[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $data[0]); // strip UTF-8 BOM
+            }
             $headers = array_map('attendanceNormalizeHeader', $data);
             continue;
         }

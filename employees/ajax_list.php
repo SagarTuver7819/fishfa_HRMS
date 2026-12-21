@@ -255,7 +255,7 @@ $stmtC->close();
 
 // Data page
 $dataSql = "SELECT e.id, e.employee_code, e.employee_name, e.designation, e.mobile_number,
-                   e.date_of_joining, e.date_of_exit, e.shift_type, e.department_id, e.pay_type, e.status,
+                   e.date_of_joining, e.date_of_exit, e.shift_type, e.department_id, e.pay_type, e.status, e.week_off_day,
                    e.appointment_letter_no, d.department_name,
                    ast.name AS assigned_state_name, aloc.name AS assigned_location_name
             FROM employees e
@@ -293,20 +293,36 @@ while ($row = $result->fetch_assoc()) {
     $isDeactive = isEmployeeDeactive($row);
 
     $nameHtml = '<div class="emp-name-cell" onclick="event.stopPropagation();">';
-    $nameHtml .= '<a class="emp-name-link" href="' . htmlspecialchars($viewUrl) . '">' . htmlspecialchars($row['employee_name']) . '</a>';
+    $nameHtml .= '<a class="emp-name-link" href="' . htmlspecialchars($viewUrl) . '">' . (trim((string) $row['employee_name']) !== '' ? htmlspecialchars($row['employee_name']) : '<em>(name missing)</em>') . '</a>';
     if ($isDeactive && !$isExit) {
         $nameHtml .= ' <span class="pay-pill is-jobwork" title="Soft-deleted / deactive">Deactive</span>';
     }
     $nameHtml .= '</div>';
 
+    // Required fields still blank (e.g. after relaxed import) → row highlighted for manual fix
+    $missing = [];
+    if (trim((string) $row['employee_name']) === '') {
+        $missing[] = 'Name';
+    }
+    if ((int) $row['department_id'] <= 0 || trim((string) ($row['department_name'] ?? '')) === '') {
+        $missing[] = 'Department';
+    }
+    if (trim((string) ($row['week_off_day'] ?? '')) === '') {
+        $missing[] = 'Week-off Day';
+    }
+    $missAttr = $missing ? ' data-incomplete="' . htmlspecialchars(implode(', ', $missing)) . '" title="Missing: ' . htmlspecialchars(implode(', ', $missing)) . '"' : '';
+
     $item = [
         $sr++,
-        '<span class="code-badge">' . htmlspecialchars($row['employee_code']) . '</span>',
+        '<span class="code-badge"' . $missAttr . '>' . htmlspecialchars($row['employee_code']) . '</span>',
         $nameHtml,
     ];
 
     if ($isAll) {
-        $item[] = htmlspecialchars($row['department_name'] ?? '-');
+        $deptShow = trim((string) ($row['department_name'] ?? ''));
+        $item[] = $deptShow !== ''
+            ? htmlspecialchars($deptShow)
+            : '<span class="missing-pill"><i class="fa-solid fa-triangle-exclamation"></i> Department missing</span>';
     }
 
     $item[] = '<span class="pay-pill ' . $payClass . '">' . htmlspecialchars($payLabel) . '</span>';

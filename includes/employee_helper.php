@@ -69,6 +69,8 @@ function ensureEmployeesTable($conn = null)
     ensureEmployeePayTypeEnum($conn);
     ensureEmployeeColumn($conn, 'aadhar_file', "aadhar_file VARCHAR(255) DEFAULT NULL AFTER aadhar_number");
     ensureEmployeeColumn($conn, 'pan_file', "pan_file VARCHAR(255) DEFAULT NULL AFTER pan_number");
+    employeeEnsureDepartmentNullable($conn);
+    ensureEmployeeColumn($conn, 'import_source', "import_source VARCHAR(30) DEFAULT NULL");
     ensureEmployeeColumn($conn, 'sub_department_id', "sub_department_id INT DEFAULT NULL AFTER department_id");
     ensureEmployeeColumn($conn, 'main_contractor_id', "main_contractor_id INT DEFAULT NULL AFTER pay_type");
     ensureEmployeeColumn($conn, 'date_of_exit', "date_of_exit DATE DEFAULT NULL AFTER date_of_joining");
@@ -2118,7 +2120,25 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
 }
 
 /**
+ * Allow employees.department_id = NULL (import with missing department; fix later manually).
+ */
+function employeeEnsureDepartmentNullable($conn)
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $done = true;
+    $res = $conn->query("SHOW COLUMNS FROM employees LIKE 'department_id'");
+    $col = $res ? $res->fetch_assoc() : null;
+    if ($col && strtoupper((string) ($col['Null'] ?? '')) === 'NO') {
+        $conn->query('ALTER TABLE employees MODIFY department_id INT NULL');
+    }
+}
+
+/**
  * Import employees from CSV / XLS / XLSX.
+ * Required fields left blank (or "-") are saved as NULL/blank so they can be filled manually later.
  * @return array{success:int,skipped:int,errors:int,error_log:string[]}
  */
 function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0, $createdBy = 0)
@@ -2161,9 +2181,8 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
             })) === 0) {
                 continue;
             }
-            $errors++;
-            $errorLog[] = "Row {$lineNo}: Employee Name is required.";
-            continue;
+            // relaxed: keep row, name left blank (fill manually)
+            $errorLog[] = "Row {$lineNo}: Employee Name blank — saved empty (fill later).";
         }
 
         $deptName = employeeImportGet($row, ['department', 'department_name']);
@@ -2174,9 +2193,8 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
             $departmentId = employeeImportFindDepartmentId($conn, $deptName, 0);
         }
         if ($departmentId <= 0) {
-            $errors++;
-            $errorLog[] = "Row {$lineNo}: Department missing/invalid for \"{$name}\".";
-            continue;
+            $departmentId = null; // relaxed: NULL, fill manually
+            $errorLog[] = "Row {$lineNo}: Department \"{$deptName}\" not found for \"{$name}\" — saved without department.";
         }
 
         $payType = normalizePayType(employeeImportGet($row, ['pay_type', 'type', 'punch_type']) ?: 'Salary');
@@ -2259,7 +2277,7 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         $reporting = employeeImportGet($row, ['reporting_head', 'reporting_person']);
         $weekOffDay = employeeImportGet($row, ['week_off_day']);
         if ($weekOffDay === '') {
-            $weekOffDay = 'Sunday';
+            $weekOffDay = null;
         }
         $extraNote = employeeImportGet($row, ['extra_note', 'remarks', 'remark']);
         $subDeptId = employeeImportFindSubDepartmentId(
@@ -2312,6 +2330,7 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         if ($stmt->execute()) {
             $newId = (int) $conn->insert_id;
             if ($newId > 0) {
+                $conn->query("UPDATE employees SET import_source = 'excel' WHERE id = " . $newId);
                 employeeImportApplyExtras($conn, $newId, $row, $departmentId, $companyId);
             }
             $success++;

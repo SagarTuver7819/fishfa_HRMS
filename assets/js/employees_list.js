@@ -47,6 +47,9 @@
         },
         createdRow: function (row) {
             jQuery(row).addClass('emp-row');
+            if (jQuery(row).find('[data-incomplete]').length) {
+                jQuery(row).addClass('emp-incomplete');
+            }
             var href = jQuery(row).find('.emp-name-link').attr('href');
             if (href) {
                 jQuery(row).attr('data-href', href);
