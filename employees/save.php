@@ -14,6 +14,12 @@ require_once __DIR__ . '/../includes/permission_helper.php';
 
 requireLogin();
 $sessionCompanyId = getWriteCompanyId();
+if (function_exists('isSystemAdminUser') && isSystemAdminUser()) {
+    $postedCompanyId = (int) ($_POST['company_id'] ?? 0);
+    if ($postedCompanyId > 0) {
+        $sessionCompanyId = $postedCompanyId;
+    }
+}
 if ($sessionCompanyId <= 0) {
     die('No company selected. Please log in again. <a href="' . htmlspecialchars(app_url('index.php')) . '">Login</a>');
 }
@@ -177,6 +183,7 @@ $oldPanFile = '';
 $oldPhotoFile = '';
 $oldRow = null;
 $oldWeekOffDay = '';
+$oldCompanyId = 0;
 
 if ($id > 0) {
     if (seesAllCompanies()) {
@@ -199,8 +206,16 @@ if ($id > 0) {
         $conn->close();
         die('Employee not found for this company. <a href="javascript:history.back()">Go Back</a>');
     }
-    if (seesAllCompanies() && !empty($oldRow['company_id'])) {
-        $sessionCompanyId = (int) $oldRow['company_id'];
+    $oldCompanyId = (int) ($oldRow['company_id'] ?? 0);
+    if (function_exists('isSystemAdminUser') && isSystemAdminUser()) {
+        $postedCompanyId = (int) ($_POST['company_id'] ?? 0);
+        if ($postedCompanyId > 0) {
+            $sessionCompanyId = $postedCompanyId;
+        } elseif ($oldCompanyId > 0) {
+            $sessionCompanyId = $oldCompanyId;
+        }
+    } elseif ($oldCompanyId > 0) {
+        $sessionCompanyId = $oldCompanyId;
     }
     $oldAadharFile = (string) ($oldRow['aadhar_file'] ?? '');
     $oldPanFile = (string) ($oldRow['pan_file'] ?? '');
@@ -217,12 +232,12 @@ if ($id > 0) {
         bank_name=?, bank_account_number=?, ifsc_code=?, bank_branch_address=?,
         decided_salary=?, reporting_head=?,         extra_note=?, week_off_day=?,
         week_off_benefits=?, holiday_benefits=?, overtime_benefits=?, main_contractor_id=?,
-        status=?
+        status=?, company_id=?
         WHERE id=? AND company_id=?";
 
     $stmt = $conn->prepare($sql);
     $stmt->bind_param(
-        'sssiisssssssssssssssssssssssssssiiii',
+        'sssiisssssssssssssssssssssssssssiiiii',
         $empCode,
         $biometricId,
         $payType,
@@ -257,8 +272,9 @@ if ($id > 0) {
         $overtimeBen,
         $mainContractorId,
         $status,
+        $sessionCompanyId,
         $id,
-        $sessionCompanyId
+        $oldCompanyId
     );
 } else {
     $sql = "INSERT INTO employees (

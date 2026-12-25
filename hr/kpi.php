@@ -13,7 +13,7 @@ require_once __DIR__ . '/../includes/kpi_helper.php';
 requireStaff();
 if (function_exists('isOfficeStaffRole')) {
     require_once __DIR__ . '/../includes/department_head_helper.php';
-    if (isOfficeStaffRole()) {
+    if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
         header('Location: ' . app_url('employee/kpi.php'));
         exit;
     }

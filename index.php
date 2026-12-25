@@ -22,17 +22,20 @@ if (isLoggedIn()) {
     if (empty($_SESSION['role_code']) && !empty($_SESSION['custom_role_id'])) {
         refreshHeadedDepartmentsSession();
     }
-    if (function_exists('isOfficeStaffRole') && isOfficeStaffRole()) {
+    if (!isPortalUser()) {
+        $_SESSION = [];
+        session_destroy();
+        session_start();
+    } elseif (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
         header('Location: ' . app_url('employee/dashboard.php'));
-    } elseif (isHR()) {
+        exit;
+    } elseif (isHR() || isAdmin()) {
         header('Location: ' . app_url('hr/dashboard.php'));
-    } elseif (isEmployee()) {
-        header('Location: ' . app_url('employee/dashboard.php'));
+        exit;
     } else {
-        // Admin / staff → HR Dashboard
         header('Location: ' . app_url('hr/dashboard.php'));
+        exit;
     }
-    exit;
 }
 
 if ($selectedCompanyId > 0) {

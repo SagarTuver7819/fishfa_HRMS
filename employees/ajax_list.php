@@ -189,6 +189,32 @@ if (!empty($selfEmpOnly) && $sessionEmpId > 0) {
     $params[] = $sessionEmpId;
 }
 
+// Filters: company (admin all-companies) + department (all-report only) + designation
+if (isset($_POST['f_company']) && $_POST['f_company'] !== '') {
+    $fCompany = (int) $_POST['f_company'];
+    if ($fCompany > 0) {
+        $where .= ' AND e.company_id = ?';
+        $types .= 'i';
+        $params[] = $fCompany;
+    }
+}
+if ($isAll && isset($_POST['f_department']) && $_POST['f_department'] !== '') {
+    $fDept = (int) $_POST['f_department'];
+    if ($fDept === -1) {
+        $where .= ' AND (e.department_id IS NULL OR e.department_id = 0)';
+    } elseif ($fDept > 0) {
+        $where .= ' AND e.department_id = ?';
+        $types .= 'i';
+        $params[] = $fDept;
+    }
+}
+$fDesig = trim((string) ($_POST['f_designation'] ?? ''));
+if ($fDesig !== '') {
+    $where .= ' AND e.designation = ?';
+    $types .= 's';
+    $params[] = $fDesig;
+}
+
 if ($search !== '') {
     $where .= ' AND (
         e.employee_name LIKE ?

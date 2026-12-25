@@ -26,10 +26,12 @@ if (!defined('APP_URL')) {
  * Resolve APP_BASE once
  * Priority:
  *  1) .env APP_BASE_PATH (best for live subdomain / fixed folder)
- *  2) Auto-detect from SCRIPT_NAME
+ *  2) Project folder vs DOCUMENT_ROOT (works for every nested module)
+ *  3) Auto-detect from SCRIPT_NAME
  */
 if (!defined('APP_BASE')) {
     $base = '';
+    $baseDetected = false;
 
     // If .env defines APP_BASE_PATH (even empty), prefer it
     if (array_key_exists('APP_BASE_PATH', $_ENV) || getenv('APP_BASE_PATH') !== false) {
@@ -37,42 +39,33 @@ if (!defined('APP_BASE')) {
         if ($base === '/' || $base === '\\' || $base === '.') {
             $base = '';
         }
-    } else {
+        $baseDetected = true;
+    }
+
+    // Local XAMPP: /fishfa_HRMS even when the page is /roles, /users, /canteen, ...
+    if (!$baseDetected) {
+        $docRoot = !empty($_SERVER['DOCUMENT_ROOT']) ? @realpath($_SERVER['DOCUMENT_ROOT']) : false;
+        $appRoot = @realpath(dirname(__DIR__));
+        if ($docRoot && $appRoot) {
+            $docRootN = rtrim(str_replace('\\', '/', $docRoot), '/');
+            $appRootN = rtrim(str_replace('\\', '/', $appRoot), '/');
+            if (strcasecmp($appRootN, $docRootN) === 0) {
+                $base = '';
+                $baseDetected = true;
+            } elseif (stripos($appRootN, $docRootN . '/') === 0) {
+                $base = substr($appRootN, strlen($docRootN));
+                $baseDetected = true;
+            }
+        }
+    }
+
+    if (!$baseDetected) {
         $scriptName = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
 
-        // Nested masters: /masters or /masters/{slug}
-        if (preg_match('#^(.*?)/masters(?:/[^/]+)?$#', $scriptName, $m)) {
-            $scriptName = $m[1] === '' ? '/' : $m[1];
-        }
-
-        // Nested employees
-        if (substr($scriptName, -10) === '/employees') {
-            $scriptName = dirname($scriptName);
-        }
-
-        // Nested contractor: /contractor or /contractor/{slug}
-        if (preg_match('#^(.*?)/contractor(?:/[^/]+)?$#', $scriptName, $m)) {
-            $scriptName = $m[1] === '' ? '/' : $m[1];
-        }
-
-        // Nested payroll
-        if (preg_match('#^(.*?)/payroll(?:/[^/]+)?$#', $scriptName, $m)) {
-            $scriptName = $m[1] === '' ? '/' : $m[1];
-        }
-
-        // Nested HR workspace: /hr
-        if (preg_match('#^(.*?)/hr$#', $scriptName, $m)) {
-            $scriptName = $m[1] === '' ? '/' : $m[1];
-        }
-
-        // Nested recruitment (public apply + HR screens)
-        if (preg_match('#^(.*?)/recruitment$#', $scriptName, $m)) {
-            $scriptName = $m[1] === '' ? '/' : $m[1];
-        }
-
-        // Nested leave / attendance / circulars / policies
-        if (preg_match('#^(.*?)/(leave|attendance|circulars|policies)$#', $scriptName, $m)) {
-            $scriptName = $m[1] === '' ? '/' : $m[1];
+        // Any first-level app folder: /roles /users /training /canteen /employees /masters/slug ...
+        $nested = 'masters|employees|contractor|payroll|hr|recruitment|leave|attendance|circulars|policies|roles|users|training|canteen|employee|employee_voice';
+        if (preg_match('#^(.*?)/(?:' . $nested . ')(?:/.*)?$#', $scriptName, $m)) {
+            $scriptName = ($m[1] === '' ? '/' : $m[1]);
         }
 
         $base = rtrim($scriptName, '/');

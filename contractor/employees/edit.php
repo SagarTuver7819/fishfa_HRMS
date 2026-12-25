@@ -15,7 +15,7 @@ if ($id > 0) {
 
 $deptId = isset($_GET['department_id']) ? (int) $_GET['department_id'] : 0;
 if ($deptId > 0) {
-    header('Location: ' . app_url('employees/edit.php?department_id=' . $deptId . '&pay_type=Jobwork&from=contractor'));
+    header('Location: ' . app_url('employees/add.php?department_id=' . $deptId . '&pay_type=Jobwork&from=contractor'));
     exit;
 }
 

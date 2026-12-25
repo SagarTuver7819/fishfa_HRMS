@@ -16,7 +16,7 @@ require_once __DIR__ . '/../includes/department_head_helper.php';
 
 requireStaff();
 
-if (function_exists('isOfficeStaffRole') && isOfficeStaffRole()) {
+if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
     header('Location: ' . app_url('employee/dashboard.php'));
     exit;
 }

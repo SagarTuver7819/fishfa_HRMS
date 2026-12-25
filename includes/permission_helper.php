@@ -474,7 +474,7 @@ function requireAccess($module, $action = 'view', $departmentId = 0)
     if (!function_exists('isOfficeStaffRole')) {
         require_once __DIR__ . '/department_head_helper.php';
     }
-    if (function_exists('isOfficeStaffRole') && isOfficeStaffRole()) {
+    if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
         $dest = app_url('employee/dashboard.php');
     } elseif (isAdmin() || (function_exists('isHR') && isHR())) {
         $dest = app_url('hr/dashboard.php');

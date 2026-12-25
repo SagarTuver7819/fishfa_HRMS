@@ -18,6 +18,51 @@
         window.alert(msg);
     }
 
+    function companyIdValue() {
+        var el = document.getElementById('empCompanyId');
+        return el ? String(el.value || '') : '';
+    }
+
+    function filterByCompany($select, keepValue) {
+        if (!$select.length) {
+            return;
+        }
+        var cid = companyIdValue();
+        var current = keepValue ? String($select.val() || '') : '';
+        $select.find('option').each(function () {
+            var $opt = $(this);
+            if (!$opt.val()) {
+                $opt.prop('disabled', false).show();
+                return;
+            }
+            var oc = String($opt.attr('data-company-id') || '0');
+            var show = !cid || oc === '0' || oc === cid;
+            $opt.prop('disabled', !show);
+            if (show) {
+                $opt.show();
+            } else {
+                $opt.hide();
+            }
+        });
+        if (current && $select.find('option[value="' + current.replace(/"/g, '\\"') + '"]:not(:disabled)').length) {
+            $select.val(current);
+        } else if ($select.attr('id') === 'empDepartmentId') {
+            $select.val('');
+        }
+        if ($select.hasClass('select2-hidden-accessible')) {
+            $select.trigger('change.select2');
+        }
+    }
+
+    function applyCompanyFilter() {
+        filterByCompany($('#empDepartmentId'), true);
+        filterByCompany($('select[name="designation"]'), true);
+        $('#empDepartmentId').trigger('change');
+    }
+
+    $(document).on('change', '#empCompanyId', applyCompanyFilter);
+    applyCompanyFilter();
+
     function applyShift() {
         var $select = $('#shiftSelect');
         if (!$select.length) {

@@ -30,7 +30,12 @@
         order: [[1, 'desc']],
         ajax: {
             url: window.EMP_AJAX_URL,
-            type: 'POST'
+            type: 'POST',
+            data: function (d) {
+                d.f_company = jQuery('#empFilterCompany').val() || '';
+                d.f_department = jQuery('#empFilterDept').val() || '';
+                d.f_designation = jQuery('#empFilterDesig').val() || '';
+            }
         },
         columnDefs: [
             { orderable: false, targets: actionCols },
@@ -55,6 +60,14 @@
                 jQuery(row).attr('data-href', href);
             }
         }
+    });
+
+    jQuery('#empFilterCompany, #empFilterDept, #empFilterDesig').on('change', function () {
+        table.draw();
+    });
+    jQuery('#empFilterClear').on('click', function () {
+        jQuery('#empFilterCompany, #empFilterDept, #empFilterDesig').val('').trigger('change.select2');
+        table.search('').draw();
     });
 
     jQuery('#employeesTable tbody').on('click', 'tr.emp-row', function (e) {

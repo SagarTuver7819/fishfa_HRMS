@@ -71,7 +71,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <i class="fa-solid fa-download"></i> Sample Excel (with demo)
             </a>
             <?php if ($deptId > 0): ?>
-                <a href="<?php echo app_url('employees/edit.php?department_id=' . $deptId); ?>" class="btn-primary">
+                <a href="<?php echo app_url('employees/add.php?department_id=' . $deptId); ?>" class="btn-primary">
                     <i class="fa-solid fa-plus"></i> Add Employee
                 </a>
             <?php endif; ?>

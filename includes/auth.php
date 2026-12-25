@@ -93,9 +93,30 @@ function requireStaff()
     requireLogin();
     if (!isPortalUser()) {
         require_once __DIR__ . '/../config/app.php';
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
         header('Location: ' . app_url('index.php'));
         exit;
     }
+}
+
+/**
+ * Employee / office-staff portal only. Admin and HR stay on staff dashboards.
+ */
+function usesEmployeePortal()
+{
+    if (isAdmin() || isHR()) {
+        return false;
+    }
+    if (!function_exists('isOfficeStaffRole')) {
+        require_once __DIR__ . '/department_head_helper.php';
+    }
+    if (function_exists('isOfficeStaffRole') && isOfficeStaffRole()) {
+        return true;
+    }
+    return isEmployee();
 }
 
 /**

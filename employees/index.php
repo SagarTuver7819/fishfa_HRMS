@@ -76,8 +76,41 @@ $navBack = navResolveBack([
 ]);
 $backUrl = $navBack['url'];
 $backLabel = $navBack['label'];
-$addUrl = app_url('employees/edit.php' . ($deptId > 0 ? ('?department_id=' . $deptId) : ''));
+$addUrl = app_url('employees/add.php' . ($deptId > 0 ? ('?department_id=' . $deptId) : ''));
 $excelUrl = app_url('employees/export_excel.php?view=' . $view . ($deptId > 0 ? ('&department_id=' . $deptId) : ''));
+
+// Filter dropdown options (company scoped)
+require_once __DIR__ . '/../includes/company_helper.php';
+$filterConn = getDBConnection();
+$filterScope = '';
+if (function_exists('seesAllCompanies') && !seesAllCompanies() && getCurrentCompanyId() > 0) {
+    $filterScope = ' AND company_id = ' . (int) getCurrentCompanyId();
+}
+$filterCompanies = getActiveCompanies($filterConn);
+$showCompanyFilter = true;
+if (!(function_exists('seesAllCompanies') && seesAllCompanies()) && getCurrentCompanyId() > 0) {
+    $cidNow = (int) getCurrentCompanyId();
+    $filterCompanies = array_values(array_filter($filterCompanies, static function ($c) use ($cidNow) {
+        return (int) ($c['id'] ?? 0) === $cidNow;
+    }));
+}
+$filterDepts = [];
+if ($isAllReport) {
+    $allowedFilterDepts = allowedDepartmentsFor('employees', 'view');
+    $fq = $filterConn->query("SELECT id, department_name FROM departments WHERE status = 1{$filterScope} ORDER BY department_name");
+    while ($fq && ($fr = $fq->fetch_assoc())) {
+        if (is_array($allowedFilterDepts) && !in_array((int) $fr['id'], array_map('intval', $allowedFilterDepts), true)) {
+            continue;
+        }
+        $filterDepts[] = $fr;
+    }
+}
+$filterDesigs = [];
+$fdWhere = "designation IS NOT NULL AND TRIM(designation) <> ''{$filterScope}" . ($deptId > 0 ? ' AND department_id = ' . (int) $deptId : '');
+$fq = $filterConn->query("SELECT DISTINCT TRIM(designation) AS d FROM employees WHERE {$fdWhere} ORDER BY d");
+while ($fq && ($fr = $fq->fetch_assoc())) {
+    $filterDesigs[] = $fr['d'];
+}
 ?>
 
 <main class="dashboard-main">
@@ -152,6 +185,43 @@ $excelUrl = app_url('employees/export_excel.php?view=' . $view . ($deptId > 0 ? 
     </div>
 
     <div class="data-card data-card-pad">
+        <div class="emp-filter-bar">
+            <?php if ($showCompanyFilter): ?>
+            <div class="emp-filter-item">
+                <label for="empFilterCompany">Company</label>
+                <select id="empFilterCompany" class="form-control" data-placeholder="All Companies">
+                    <option value="">All Companies</option>
+                    <?php foreach ($filterCompanies as $fc): ?>
+                        <option value="<?php echo (int) $fc['id']; ?>"><?php echo htmlspecialchars($fc['company_name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
+            <?php if ($isAllReport): ?>
+            <div class="emp-filter-item">
+                <label for="empFilterDept">Department</label>
+                <select id="empFilterDept" class="form-control" data-placeholder="All Departments">
+                    <option value="">All Departments</option>
+                    <option value="-1">— No department —</option>
+                    <?php foreach ($filterDepts as $fd): ?>
+                        <option value="<?php echo (int) $fd['id']; ?>"><?php echo htmlspecialchars($fd['department_name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
+            <div class="emp-filter-item">
+                <label for="empFilterDesig">Designation</label>
+                <select id="empFilterDesig" class="form-control" data-placeholder="All Designations">
+                    <option value="">All Designations</option>
+                    <?php foreach ($filterDesigs as $fg): ?>
+                        <option value="<?php echo htmlspecialchars($fg); ?>"><?php echo htmlspecialchars($fg); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="button" id="empFilterClear" class="btn-secondary emp-filter-clear">
+                <i class="fa-solid fa-filter-circle-xmark"></i> Clear
+            </button>
+        </div>
         <div class="table-wrap">
             <table id="employeesTable" class="display data-table nowrap" style="width:100%">
                 <thead>
