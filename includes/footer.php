@@ -76,7 +76,9 @@ require_once __DIR__ . '/../config/app.php';
     $enableKpiReminder = $kpiReminderEmpId > 0
         && function_exists('isEmployee')
         && isEmployee()
-        && empty($disableKpiReminder);
+        && empty($disableKpiReminder)
+        && function_exists('kpiModuleVisible')
+        && kpiModuleVisible();
     if ($enableKpiReminder):
     ?>
     <script>

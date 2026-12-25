@@ -83,6 +83,7 @@ if (isset($_GET['msg'])) {
                         <th>Sr</th>
                         <th>Role</th>
                         <th>Code</th>
+                        <th>Companies</th>
                         <th>Users</th>
                         <th>Status</th>
                         <th>Actions</th>
@@ -91,7 +92,7 @@ if (isset($_GET['msg'])) {
                 <tbody>
                 <?php if (empty($rows)): ?>
                     <tr>
-                        <td colspan="6" class="text-muted" style="text-align:center;padding:28px;">
+                        <td colspan="7" class="text-muted" style="text-align:center;padding:28px;">
                             No custom roles yet. Click <strong>Add Role</strong> to create one.
                         </td>
                     </tr>
@@ -106,6 +107,7 @@ if (isset($_GET['msg'])) {
                                 <?php endif; ?>
                             </td>
                             <td><?php echo htmlspecialchars($r['code'] ?? '—'); ?></td>
+                            <td><?php echo !empty($r['see_all_companies']) ? 'Both companies' : 'Own company'; ?></td>
                             <td><?php echo (int) ($r['user_count'] ?? 0); ?></td>
                             <td>
                                 <?php if ((int) $r['status'] === 1): ?>

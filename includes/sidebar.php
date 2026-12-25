@@ -247,6 +247,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <small>Daily punch summary</small>
                     </span>
                 </a>
+                <?php if (function_exists('kpiModuleVisible') && kpiModuleVisible()): ?>
                 <a href="<?php echo app_url('employee/kpi.php'); ?>"
                    class="sidebar-link sidebar-emp-link <?php echo $sidebarActive === 'my_kpi' ? 'active' : ''; ?>">
                     <span class="sidebar-emp-ico" style="--emp-ico:#0d9488;"><i class="fa-solid fa-chart-line"></i></span>
@@ -255,6 +256,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <small>Performance score</small>
                     </span>
                 </a>
+                <?php endif; ?>
             </nav>
         </div>
 
@@ -355,6 +357,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <small>HR workspace</small>
                     </span>
                 </a>
+                <?php if (function_exists('kpiModuleVisible') && kpiModuleVisible()): ?>
                 <a href="<?php echo app_url('hr/kpi.php'); ?>"
                    class="sidebar-link sidebar-emp-link <?php echo $sidebarActive === 'hr_kpi' ? 'active' : ''; ?>">
                     <span class="sidebar-emp-ico" style="--emp-ico:#0d9488;"><i class="fa-solid fa-chart-line"></i></span>
@@ -363,6 +366,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <small>Team performance</small>
                     </span>
                 </a>
+                <?php endif; ?>
                 <?php elseif (!$isDeptHeadNav && (canAccess('leave', 'edit', 0) || canAccess('payroll', 'view', 0))): ?>
                 <a href="<?php echo app_url('hr/dashboard.php'); ?>"
                    class="sidebar-link sidebar-emp-link <?php echo $sidebarActive === 'hr_dashboard' ? 'active' : ''; ?>">
@@ -372,6 +376,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <small>HR tools</small>
                     </span>
                 </a>
+                <?php if (function_exists('kpiModuleVisible') && kpiModuleVisible()): ?>
                 <a href="<?php echo app_url('hr/kpi.php'); ?>"
                    class="sidebar-link sidebar-emp-link <?php echo $sidebarActive === 'hr_kpi' ? 'active' : ''; ?>">
                     <span class="sidebar-emp-ico" style="--emp-ico:#0d9488;"><i class="fa-solid fa-chart-line"></i></span>
@@ -380,6 +385,7 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <small>Team performance</small>
                     </span>
                 </a>
+                <?php endif; ?>
                 <?php endif; ?>
                 <?php if ($canCirc): ?>
                 <a href="<?php echo app_url('circulars/index.php'); ?>"

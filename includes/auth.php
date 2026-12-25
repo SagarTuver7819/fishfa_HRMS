@@ -113,8 +113,15 @@ function usesEmployeePortal()
     if (!function_exists('isOfficeStaffRole')) {
         require_once __DIR__ . '/department_head_helper.php';
     }
+    if (empty($_SESSION['role_code']) && !empty($_SESSION['custom_role_id']) && function_exists('refreshHeadedDepartmentsSession')) {
+        refreshHeadedDepartmentsSession();
+    }
     if (function_exists('isOfficeStaffRole') && isOfficeStaffRole()) {
         return true;
+    }
+    $staffRoleCode = strtoupper((string) ($_SESSION['role_code'] ?? ''));
+    if ($staffRoleCode === 'HR_ROLE' || $staffRoleCode === 'ADMIN_RIGHTS') {
+        return false;
     }
     return isEmployee();
 }

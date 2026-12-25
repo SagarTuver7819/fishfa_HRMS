@@ -39,6 +39,9 @@ $val = static function ($key, $fallback = '') use ($formData, $row) {
 $statusVal = array_key_exists('status', $formData)
     ? (int) $formData['status']
     : ($row ? (int) $row['status'] : 1);
+$seeAllVal = array_key_exists('see_all_companies', $formData)
+    ? (int) $formData['see_all_companies']
+    : ($row ? (int) ($row['see_all_companies'] ?? 0) : 0);
 
 $pageTitle = $row ? 'Edit Role' : 'Add Role';
 $useSidebar = true;
@@ -97,6 +100,12 @@ require_once __DIR__ . '/../includes/header.php';
                         <option value="1" <?php echo $statusVal === 1 ? 'selected' : ''; ?>>Active</option>
                         <option value="0" <?php echo $statusVal === 0 ? 'selected' : ''; ?>>Inactive</option>
                     </select>
+                </div>
+                <div class="form-group" style="grid-column:1 / -1;">
+                    <label>
+                        <input type="checkbox" name="see_all_companies" value="1" <?php echo $seeAllVal === 1 ? 'checked' : ''; ?>>
+                        See both companies (Fishfa + SJ)
+                    </label>
                 </div>
             </div>
 

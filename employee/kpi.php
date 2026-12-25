@@ -13,6 +13,7 @@ require_once __DIR__ . '/../includes/kpi_helper.php';
 require_once __DIR__ . '/../includes/department_head_helper.php';
 
 requireLogin();
+kpiModuleGuard();
 
 $empId = (int) ($_SESSION['employee_id'] ?? 0);
 if ($empId <= 0 || !isEmployee()) {

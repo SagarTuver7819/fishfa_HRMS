@@ -12,6 +12,7 @@ require_once __DIR__ . '/../includes/employee_helper.php';
 require_once __DIR__ . '/../includes/kpi_helper.php';
 
 requireLogin();
+kpiModuleGuard();
 
 $sheetId = (int) ($_GET['id'] ?? 0);
 $sessionEmpId = (int) ($_SESSION['employee_id'] ?? 0);

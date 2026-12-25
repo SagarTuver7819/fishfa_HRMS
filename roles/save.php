@@ -21,6 +21,7 @@ $data = [
     'code' => $_POST['code'] ?? '',
     'description' => $_POST['description'] ?? '',
     'status' => $_POST['status'] ?? 1,
+    'see_all_companies' => !empty($_POST['see_all_companies']) ? 1 : 0,
 ];
 
 $result = saveRole($data, $id);

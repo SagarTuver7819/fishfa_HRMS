@@ -63,9 +63,168 @@ function ensureRoleTables($conn = null)
         );
     }
 
+    $colSee = $conn->query("SHOW COLUMNS FROM roles LIKE 'see_all_companies'");
+    if ($colSee && $colSee->num_rows === 0) {
+        $conn->query(
+            "ALTER TABLE roles
+             ADD COLUMN see_all_companies TINYINT(1) NOT NULL DEFAULT 0 AFTER status"
+        );
+    }
+    ensureAllCompaniesRole($conn);
+    ensureAdminRightsRole($conn);
+
     if ($closeAfter) {
         $conn->close();
     }
+}
+
+/**
+ * Role with admin-like module rights. Menus follow this role's permissions.
+ * Created once. Full rights are filled only when the role has none yet.
+ */
+function ensureAdminRightsRole($conn)
+{
+    if (!$conn) {
+        return 0;
+    }
+    $code = 'HR_ROLE';
+    $stmt = $conn->prepare("SELECT id, name, code FROM roles WHERE code IN ('HR_ROLE', 'ADMIN_RIGHTS') ORDER BY (code = 'HR_ROLE') DESC LIMIT 1");
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->execute();
+    $existing = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($existing) {
+        $roleId = (int) $existing['id'];
+        $oldName = trim((string) ($existing['name'] ?? ''));
+        $oldCode = strtoupper(trim((string) ($existing['code'] ?? '')));
+        $oldDesc = '';
+        $descStmt = $conn->prepare('SELECT description FROM roles WHERE id = ? LIMIT 1');
+        if ($descStmt) {
+            $descStmt->bind_param('i', $roleId);
+            $descStmt->execute();
+            $descRow = $descStmt->get_result()->fetch_assoc();
+            $descStmt->close();
+            $oldDesc = (string) ($descRow['description'] ?? '');
+        }
+        if ($oldName === 'Admin Rights' || $oldCode === 'ADMIN_RIGHTS' || strpos($oldDesc, 'જેવા') !== false || strpos($oldDesc, 'પ્રમાણે') !== false) {
+            $newName = ($oldName === '' || $oldName === 'Admin Rights') ? 'HR Role' : $oldName;
+            $desc = 'Admin-like module rights. View, add, edit, and delete follow this role.';
+            $rename = $conn->prepare('UPDATE roles SET name = ?, code = ?, description = ? WHERE id = ?');
+            if ($rename) {
+                $rename->bind_param('sssi', $newName, $code, $desc, $roleId);
+                $rename->execute();
+                $rename->close();
+            }
+        }
+    } else {
+        $name = 'HR Role';
+        $desc = 'Admin-like module rights. View, add, edit, and delete follow this role.';
+        $status = 1;
+        $seeAll = 1;
+        $ins = $conn->prepare(
+            'INSERT INTO roles (name, code, description, status, see_all_companies) VALUES (?, ?, ?, ?, ?)'
+        );
+        if (!$ins) {
+            return 0;
+        }
+        $ins->bind_param('sssii', $name, $code, $desc, $status, $seeAll);
+        $ins->execute();
+        $roleId = (int) $ins->insert_id;
+        $ins->close();
+    }
+    if ($roleId <= 0) {
+        return 0;
+    }
+
+    $chk = $conn->prepare('SELECT COUNT(*) AS c FROM role_permissions WHERE role_id = ?');
+    $chk->bind_param('i', $roleId);
+    $chk->execute();
+    $count = (int) ($chk->get_result()->fetch_assoc()['c'] ?? 0);
+    $chk->close();
+    if ($count > 0) {
+        return $roleId;
+    }
+
+    $insPerm = $conn->prepare(
+        'INSERT INTO role_permissions
+            (role_id, module_key, department_id, can_view, can_add, can_edit, can_delete)
+         VALUES (?, ?, 0, 1, 1, 1, 1)'
+    );
+    if (!$insPerm) {
+        return $roleId;
+    }
+    foreach (getPermissionModules() as $key => $mod) {
+        $insPerm->bind_param('is', $roleId, $key);
+        $insPerm->execute();
+    }
+    $insPerm->close();
+    return $roleId;
+}
+
+/**
+ * Role whose login sees Fishfa + SJ together.
+ * Created once. Permissions copy Payroll Head when the role has none yet.
+ */
+function ensureAllCompaniesRole($conn)
+{
+    if (!$conn) {
+        return 0;
+    }
+    $code = 'ALL_COMPANIES';
+    $stmt = $conn->prepare('SELECT id FROM roles WHERE code = ? LIMIT 1');
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('s', $code);
+    $stmt->execute();
+    $existing = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($existing) {
+        $roleId = (int) $existing['id'];
+    } else {
+        $name = 'All Companies';
+        $desc = 'Sees Fishfa and SJ company data together';
+        $status = 1;
+        $seeAll = 1;
+        $ins = $conn->prepare(
+            'INSERT INTO roles (name, code, description, status, see_all_companies) VALUES (?, ?, ?, ?, ?)'
+        );
+        if (!$ins) {
+            return 0;
+        }
+        $ins->bind_param('sssii', $name, $code, $desc, $status, $seeAll);
+        $ins->execute();
+        $roleId = (int) $ins->insert_id;
+        $ins->close();
+    }
+    if ($roleId <= 0) {
+        return 0;
+    }
+
+    $chk = $conn->prepare('SELECT COUNT(*) AS c FROM role_permissions WHERE role_id = ?');
+    $chk->bind_param('i', $roleId);
+    $chk->execute();
+    $count = (int) ($chk->get_result()->fetch_assoc()['c'] ?? 0);
+    $chk->close();
+    if ($count > 0) {
+        return $roleId;
+    }
+
+    $src = $conn->query("SELECT id FROM roles WHERE code = 'PAYROLL_HEAD' LIMIT 1");
+    $srcRow = $src ? $src->fetch_assoc() : null;
+    $srcId = (int) ($srcRow['id'] ?? 0);
+    if ($srcId > 0) {
+        $conn->query(
+            'INSERT INTO role_permissions (role_id, module_key, department_id, can_view, can_add, can_edit, can_delete)
+             SELECT ' . $roleId . ', module_key, department_id, can_view, can_add, can_edit, can_delete
+             FROM role_permissions WHERE role_id = ' . $srcId
+        );
+    }
+    return $roleId;
 }
 
 /* ── Roles CRUD helpers ── */
@@ -117,6 +276,7 @@ function saveRole(array $data, $id = 0)
     $code = trim((string) ($data['code'] ?? ''));
     $description = trim((string) ($data['description'] ?? ''));
     $status = isset($data['status']) ? ((int) $data['status'] ? 1 : 0) : 1;
+    $seeAll = !empty($data['see_all_companies']) ? 1 : 0;
 
     if ($name === '') {
         return ['ok' => false, 'error' => 'Role name is required.'];
@@ -141,9 +301,9 @@ function saveRole(array $data, $id = 0)
 
     if ($id > 0) {
         $stmt = $conn->prepare(
-            'UPDATE roles SET name = ?, code = ?, description = ?, status = ? WHERE id = ?'
+            'UPDATE roles SET name = ?, code = ?, description = ?, status = ?, see_all_companies = ? WHERE id = ?'
         );
-        $stmt->bind_param('sssii', $name, $code, $description, $status, $id);
+        $stmt->bind_param('sssiii', $name, $code, $description, $status, $seeAll, $id);
         $ok = $stmt->execute();
         $stmt->close();
         $conn->close();
@@ -154,9 +314,9 @@ function saveRole(array $data, $id = 0)
     }
 
     $stmt = $conn->prepare(
-        'INSERT INTO roles (name, code, description, status) VALUES (?, ?, ?, ?)'
+        'INSERT INTO roles (name, code, description, status, see_all_companies) VALUES (?, ?, ?, ?, ?)'
     );
-    $stmt->bind_param('sssi', $name, $code, $description, $status);
+    $stmt->bind_param('sssii', $name, $code, $description, $status, $seeAll);
     $ok = $stmt->execute();
     $newId = (int) $stmt->insert_id;
     $stmt->close();

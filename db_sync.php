@@ -77,6 +77,10 @@ try {
     $coCount = dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM companies WHERE status = 1');
     $sysAdmin = dbSyncCount($conn, "SELECT COUNT(*) AS c FROM users WHERE role = 'admin' AND status = 1 AND company_id IS NULL");
     $log[] = 'Multi-company schema: companies + unit_branches + employee_categories.';
+    $seeAllRoles = dbSyncHasColumn($conn, 'roles', 'see_all_companies')
+        ? dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM roles WHERE see_all_companies = 1 AND status = 1')
+        : 0;
+    $log[] = 'Roles that see both companies: ' . $seeAllRoles . '.';
     $log[] = 'company_id columns: users, employees, departments, designations, shifts, salary_components.';
     $log[] = 'Companies active: ' . $coCount . ' · System admin (company_id NULL): ' . $sysAdmin . '.';
     $coList = $conn->query('SELECT id, company_name, address, status FROM companies ORDER BY id ASC');
@@ -152,6 +156,10 @@ try {
 
     ensureRoleTables($conn);
     $log[] = 'Roles & permissions tables ready (custom roles, role_permissions, users.custom_role_id, users.employee_id).';
+    $seeAllRolesReady = dbSyncHasColumn($conn, 'roles', 'see_all_companies')
+        ? dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM roles WHERE see_all_companies = 1 AND status = 1')
+        : 0;
+    $log[] = 'All Companies role ready. Roles that see both companies: ' . $seeAllRolesReady . '.';
 
     // Re-apply multi-company after users table is fully ready
     ensureCompaniesSchema($conn, true);
@@ -171,7 +179,7 @@ try {
         . ', unit_branches=' . $ubCount . '.';
 
     ensureDepartmentHeadTables($conn);
-    $log[] = 'Department heads + seeded roles ready (HR_HEAD, PAYROLL_HEAD, DEPT_HEAD, OFFICE_STAFF).';
+    $log[] = 'Department heads + seeded roles ready (HR_HEAD, PAYROLL_HEAD, DEPT_HEAD, OFFICE_STAFF, HR_ROLE).';
 
     ensureCanteenTables($conn);
     $log[] = 'Canteen ready (employees.canteen_use Yes/No + canteen_meal_orders for QR meal booking; cutoff ' . canteenCutoffLabel() . ' previous day).';
@@ -267,6 +275,8 @@ try {
         'unit_branches table' => dbSyncHasTable($conn, 'unit_branches'),
         'employee_categories table' => dbSyncHasTable($conn, 'employee_categories'),
         'users.company_id' => dbSyncHasColumn($conn, 'users', 'company_id'),
+        'users.see_all_companies' => dbSyncHasColumn($conn, 'users', 'see_all_companies'),
+        'roles.see_all_companies' => dbSyncHasColumn($conn, 'roles', 'see_all_companies'),
         'employees.company_id' => dbSyncHasColumn($conn, 'employees', 'company_id'),
         'employees.unit_branch_id' => dbSyncHasColumn($conn, 'employees', 'unit_branch_id'),
         'employees.category_id' => dbSyncHasColumn($conn, 'employees', 'category_id'),

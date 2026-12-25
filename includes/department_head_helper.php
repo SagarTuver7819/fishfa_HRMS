@@ -371,6 +371,12 @@ function isHrHeadRole()
     return strtoupper((string) ($_SESSION['role_code'] ?? '')) === 'HR_HEAD';
 }
 
+function isAdminRightsRole()
+{
+    $code = strtoupper((string) ($_SESSION['role_code'] ?? ''));
+    return $code === 'HR_ROLE' || $code === 'ADMIN_RIGHTS';
+}
+
 /**
  * Admin, legacy HR login, or HR Head custom role may manage department heads.
  */
@@ -379,7 +385,7 @@ function canManageDepartmentHeads()
     if (!function_exists('isAdmin')) {
         require_once __DIR__ . '/auth.php';
     }
-    return isAdmin() || (function_exists('isHR') && isHR()) || isHrHeadRole();
+    return isAdmin() || (function_exists('isHR') && isHR()) || isHrHeadRole() || isAdminRightsRole();
 }
 
 function requireDepartmentHeadsManager()

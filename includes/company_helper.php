@@ -96,6 +96,7 @@ function ensureCompaniesSchema($conn = null, $force = false)
     foreach ($scopedTables as $table) {
         companyEnsureColumn($conn, $table, 'company_id', 'INT NULL DEFAULT NULL');
     }
+    companyEnsureColumn($conn, 'users', 'see_all_companies', 'TINYINT(1) NOT NULL DEFAULT 0');
 
     if ($defaultCompanyId > 0) {
         foreach ($scopedTables as $table) {
@@ -686,7 +687,37 @@ function isSystemAdminUser()
  */
 function seesAllCompanies()
 {
-    return isSystemAdminUser() && getCurrentCompanyId() <= 0;
+    if (getCurrentCompanyId() > 0) {
+        return false;
+    }
+    if (isSystemAdminUser()) {
+        return true;
+    }
+    return !empty($_SESSION['see_all_companies']);
+}
+
+/**
+ * Payroll / named login that must see Fishfa + SJ together.
+ */
+function companyEnableNamedAllCompanyLogin($conn)
+{
+    if (!$conn || !companyTableExists($conn, 'users')) {
+        return;
+    }
+    $hasCol = $conn->query("SHOW COLUMNS FROM users LIKE 'see_all_companies'");
+    if (!$hasCol || $hasCol->num_rows === 0) {
+        return;
+    }
+    $conn->query(
+        "UPDATE users u
+         LEFT JOIN employees e ON e.id = u.employee_id
+         SET u.see_all_companies = 1
+         WHERE u.status = 1
+           AND (
+                UPPER(TRIM(u.username)) = 'FRL002'
+                OR UPPER(TRIM(e.employee_name)) = 'TEJAS JAYENDRABHAI BHATT'
+           )"
+    );
 }
 
 /**

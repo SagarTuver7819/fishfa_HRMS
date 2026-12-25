@@ -447,7 +447,9 @@ require_once __DIR__ . '/../includes/header.php';
         <a class="btn-primary" href="<?php echo app_url('dashboard.php#department-workspace'); ?>"><i class="fa-solid fa-user-plus"></i> Add Employee</a>
         <a class="btn-ghost" href="<?php echo app_url('attendance/manual.php'); ?>"><i class="fa-solid fa-pen-to-square"></i> Manual Attendance</a>
         <a class="btn-ghost" href="<?php echo app_url('leave/index.php'); ?>"><i class="fa-solid fa-scale-balanced"></i> Leave Desk</a>
+        <?php if (function_exists('kpiModuleVisible') && kpiModuleVisible()): ?>
         <a class="btn-ghost" href="<?php echo app_url('hr/kpi.php'); ?>"><i class="fa-solid fa-clipboard-list"></i> KPI Reports</a>
+        <?php endif; ?>
         <a class="btn-ghost" href="<?php echo app_url('circulars/edit.php'); ?>"><i class="fa-solid fa-file-circle-plus"></i> Add Circular</a>
         <a class="btn-ghost" href="<?php echo app_url('policies/edit.php'); ?>"><i class="fa-solid fa-scroll"></i> Add Policy</a>
         <a class="btn-ghost" href="<?php echo app_url('employee_voice/index.php'); ?>"><i class="fa-solid fa-comments"></i> Employee Voice</a>
@@ -480,11 +482,13 @@ require_once __DIR__ . '/../includes/header.php';
                         <b>Exit</b><span class="emp-leave-chip-dash">-</span><strong><?php echo number_format($kpi['exits']); ?></strong>
                     </span>
                 </a>
+                <?php if (function_exists('kpiModuleVisible') && kpiModuleVisible()): ?>
                 <a class="emp-leave-chip is-dl" href="<?php echo app_url('hr/kpi.php'); ?>">
                     <span class="emp-leave-chip-line">
                         <b>KPI</b><span class="emp-leave-chip-dash">-</span><strong><?php echo number_format($kpi['kpi_submitted_today']); ?></strong>
                     </span>
                 </a>
+                <?php endif; ?>
             </div>
         </div>
 

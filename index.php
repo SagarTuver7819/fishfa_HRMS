@@ -104,10 +104,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->bind_param('s', $username);
             } else {
                 $stmt = $conn->prepare(
-                    "SELECT id, username, password, full_name, role, department_id, custom_role_id, employee_id, status, company_id
+                    "SELECT id, username, password, full_name, role, department_id, custom_role_id, employee_id, status, company_id, see_all_companies
                      FROM users
                      WHERE username = ? AND status = 1
-                       AND (company_id = ? OR company_id IS NULL)
+                       AND (
+                            company_id = ? OR company_id IS NULL OR see_all_companies = 1
+                            OR custom_role_id IN (SELECT id FROM roles WHERE see_all_companies = 1 AND status = 1)
+                       )
                      ORDER BY company_id IS NULL ASC
                      LIMIT 1"
                 );
@@ -120,13 +123,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $roleName = '';
             if ($user && !empty($user['custom_role_id'])) {
-                $rs = $conn->prepare('SELECT name FROM roles WHERE id = ? AND status = 1 LIMIT 1');
+                $rs = $conn->prepare('SELECT name, see_all_companies FROM roles WHERE id = ? AND status = 1 LIMIT 1');
                 $rid = (int) $user['custom_role_id'];
                 $rs->bind_param('i', $rid);
                 $rs->execute();
                 $rr = $rs->get_result()->fetch_assoc();
                 $rs->close();
                 $roleName = (string) ($rr['name'] ?? '');
+                if (!empty($rr['see_all_companies'])) {
+                    $user['see_all_companies'] = 1;
+                }
             }
             $conn->close();
 
@@ -142,10 +148,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ? (int) $user['company_id']
                 : null;
             $isSystemAdmin = ($userRole === 'admin' && $userCompanyId === null);
+            $seeAllCompaniesLogin = !empty($user['see_all_companies']);
 
             if (!$user || $user['password'] !== $password) {
                 $error = 'Invalid username or password.';
-            } elseif ($needCompany && !$isSystemAdmin && $userCompanyId !== $companyId) {
+            } elseif ($needCompany && !$isSystemAdmin && !$seeAllCompaniesLogin && $userCompanyId !== $companyId) {
                 $error = 'This account does not belong to the selected company.';
             } elseif (!in_array($userRole, $dbRoles, true)) {
                 $error = 'This account cannot sign in here.';
@@ -167,9 +174,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['custom_role_id'] = !empty($user['custom_role_id']) ? (int) $user['custom_role_id'] : 0;
                 $_SESSION['custom_role_name'] = $roleName;
                 $_SESSION['is_system_admin'] = $isSystemAdmin ? 1 : 0;
+                $_SESSION['see_all_companies'] = ($isSystemAdmin || $seeAllCompaniesLogin) ? 1 : 0;
 
-                if ($isSystemAdmin) {
-                    // Admin sees both companies — no company filter
+                if ($isSystemAdmin || $seeAllCompaniesLogin) {
+                    // Both companies — no company filter
                     $_SESSION['company_id'] = 0;
                     $_SESSION['company_name'] = 'All Companies';
                 } elseif ($userCompanyId !== null && $userCompanyId > 0) {
@@ -193,6 +201,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($roleCode === 'DEPT_HEAD') {
                     $hd = $_SESSION['headed_department_ids'][0] ?? 0;
                     header('Location: ' . app_url($hd > 0 ? ('employees/index.php?department_id=' . (int) $hd) : 'hr/dashboard.php'));
+                } elseif ($roleCode === 'HR_ROLE' || $roleCode === 'ADMIN_RIGHTS') {
+                    header('Location: ' . app_url('hr/dashboard.php'));
                 } elseif ($userRole === 'employee' || $roleCode === 'OFFICE_STAFF') {
                     $_SESSION['show_company_popup'] = 1;
                     header('Location: ' . app_url('employee/dashboard.php'));

@@ -13,6 +13,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 requireLogin();
+kpiModuleGuard(true);
 
 $empId = (int) ($_SESSION['employee_id'] ?? 0);
 if ($empId <= 0 || !function_exists('isEmployee') || !isEmployee() || $_SERVER['REQUEST_METHOD'] !== 'POST') {

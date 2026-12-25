@@ -22,6 +22,36 @@ if (!defined('APP_URL')) {
     define('APP_URL', rtrim((string) env('APP_URL', ''), '/'));
 }
 
+/** Temporary: set true to show KPI module again. */
+if (!defined('KPI_MODULE_VISIBLE')) {
+    define('KPI_MODULE_VISIBLE', false);
+}
+
+function kpiModuleVisible()
+{
+    return defined('KPI_MODULE_VISIBLE') && KPI_MODULE_VISIBLE;
+}
+
+function kpiModuleGuard($asJson = false)
+{
+    if (kpiModuleVisible()) {
+        return;
+    }
+    if ($asJson) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'hidden' => true, 'due' => []]);
+        exit;
+    }
+    $home = 'dashboard.php';
+    if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
+        $home = 'employee/dashboard.php';
+    } elseif (function_exists('isEmployee') && isEmployee()) {
+        $home = 'employee/dashboard.php';
+    }
+    header('Location: ' . app_url($home));
+    exit;
+}
+
 /**
  * Resolve APP_BASE once
  * Priority:

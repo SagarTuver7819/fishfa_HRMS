@@ -11,6 +11,7 @@ require_once __DIR__ . '/../includes/master_helper.php';
 require_once __DIR__ . '/../includes/kpi_helper.php';
 
 requireStaff();
+kpiModuleGuard();
 if (function_exists('isOfficeStaffRole')) {
     require_once __DIR__ . '/../includes/department_head_helper.php';
     if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
