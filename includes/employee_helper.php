@@ -96,6 +96,8 @@ function ensureEmployeesTable($conn = null)
     ensureEmployeeColumn($conn, 'company_id', 'company_id INT NULL DEFAULT NULL AFTER department_id');
     ensureEmployeeColumn($conn, 'unit_branch_id', 'unit_branch_id INT NULL DEFAULT NULL AFTER company_id');
     ensureEmployeeColumn($conn, 'category_id', 'category_id INT NULL DEFAULT NULL AFTER unit_branch_id');
+    ensureEmployeeColumn($conn, 'decided_salary', 'decided_salary DECIMAL(12,2) DEFAULT NULL AFTER ifsc_code');
+    ensureEmployeeSalaryHistoryTable($conn);
 
     // Auto-sync: Exit date reached (today or past) → Deactive. Future exit date keeps Active.
     $conn->query(
@@ -629,12 +631,14 @@ function employeeDecidedSalaryAsOf($employeeId, $asOfDate, $conn = null, $fallba
              ORDER BY effective_date DESC, id DESC
              LIMIT 1'
         );
-        $stmt->bind_param('is', $employeeId, $asOfDate);
-        $stmt->execute();
-        $row = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-        if ($row) {
-            $salary = (float) $row['new_salary'];
+        if ($stmt) {
+            $stmt->bind_param('is', $employeeId, $asOfDate);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($row) {
+                $salary = (float) $row['new_salary'];
+            }
         }
     }
 
@@ -642,12 +646,18 @@ function employeeDecidedSalaryAsOf($employeeId, $asOfDate, $conn = null, $fallba
         if ($fallback !== null) {
             $salary = (float) $fallback;
         } else {
-            $st = $conn->prepare('SELECT decided_salary FROM employees WHERE id = ? LIMIT 1');
-            $st->bind_param('i', $employeeId);
-            $st->execute();
-            $er = $st->get_result()->fetch_assoc();
-            $st->close();
-            $salary = (float) ($er['decided_salary'] ?? 0);
+            $salary = 0.0;
+            $col = $conn->query("SHOW COLUMNS FROM employees LIKE 'decided_salary'");
+            if ($col && $col->num_rows > 0) {
+                $st = $conn->prepare('SELECT decided_salary FROM employees WHERE id = ? LIMIT 1');
+                if ($st) {
+                    $st->bind_param('i', $employeeId);
+                    $st->execute();
+                    $er = $st->get_result()->fetch_assoc();
+                    $st->close();
+                    $salary = (float) ($er['decided_salary'] ?? 0);
+                }
+            }
         }
     }
 
@@ -667,9 +677,16 @@ function employeeSyncDecidedSalaryFromHistory($conn, $employeeId)
         return;
     }
     ensureEmployeeSalaryHistoryTable($conn);
+    $col = $conn->query("SHOW COLUMNS FROM employees LIKE 'decided_salary'");
+    if (!$col || $col->num_rows === 0) {
+        return;
+    }
     $today = date('Y-m-d');
     $current = employeeDecidedSalaryAsOf($employeeId, $today, $conn);
     $stmt = $conn->prepare('UPDATE employees SET decided_salary = ? WHERE id = ?');
+    if (!$stmt) {
+        return;
+    }
     $stmt->bind_param('di', $current, $employeeId);
     $stmt->execute();
     $stmt->close();
