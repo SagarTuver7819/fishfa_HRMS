@@ -94,6 +94,8 @@ function ensureEmployeesTable($conn = null)
     ensureEmployeeColumn($conn, 'appointment_letter_date', "appointment_letter_date DATE DEFAULT NULL AFTER appointment_letter_no");
     ensureEmployeeColumn($conn, 'appointment_generated_at', "appointment_generated_at DATETIME DEFAULT NULL AFTER appointment_letter_date");
     ensureEmployeeColumn($conn, 'company_id', 'company_id INT NULL DEFAULT NULL AFTER department_id');
+    ensureEmployeeColumn($conn, 'unit_branch_id', 'unit_branch_id INT NULL DEFAULT NULL AFTER company_id');
+    ensureEmployeeColumn($conn, 'category_id', 'category_id INT NULL DEFAULT NULL AFTER unit_branch_id');
 
     // Auto-sync: Exit date reached (today or past) → Deactive. Future exit date keeps Active.
     $conn->query(
@@ -1163,11 +1165,15 @@ function getEmployeeById($employeeId)
     $stmt = $conn->prepare(
         "SELECT e.*, d.department_name,
                 ast.name AS assigned_state_name,
-                aloc.name AS assigned_location_name
+                aloc.name AS assigned_location_name,
+                ub.name AS unit_branch_name,
+                ec.name AS category_name
          FROM employees e
          LEFT JOIN departments d ON d.id = e.department_id
          LEFT JOIN assigned_states ast ON ast.id = e.assigned_state_id
          LEFT JOIN assigned_locations aloc ON aloc.id = e.assigned_location_id
+         LEFT JOIN unit_branches ub ON ub.id = e.unit_branch_id
+         LEFT JOIN employee_categories ec ON ec.id = e.category_id
          WHERE e.id = ?
          LIMIT 1"
     );
@@ -1950,7 +1956,7 @@ function employeeImportCanonRow(array $row)
     // Columns without an employee field → extra_note
     if (empty($out['extra_note'])) {
         $noteMap = [
-            'unit_branchies' => 'Unit', 'category' => 'Category', 'sheet' => 'Sheet',
+            'sheet' => 'Sheet',
             'member_id' => 'PF Member ID', 'esic_ip' => 'ESIC IP', 'tata_ghi_number' => 'TATA GHI',
             'basic_da' => 'Basic & DA',
         ];
@@ -2156,6 +2162,19 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
         $status = 0;
     }
 
+    $unitBranchId = employeeImportEnsureCompanyMaster(
+        $conn,
+        'unit_branches',
+        employeeImportGet($row, ['unit_branchies', 'unit_branch', 'unit', 'branch']),
+        $companyId
+    );
+    $categoryId = employeeImportEnsureCompanyMaster(
+        $conn,
+        'employee_categories',
+        employeeImportGet($row, ['category', 'employee_category']),
+        $companyId
+    );
+
     $contractorCode = strtoupper(employeeImportGet($row, ['main_contractor_code', 'contractor_main']));
     $mainContractorId = 0;
     if ($contractorCode !== '') {
@@ -2187,12 +2206,14 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
         assigned_state_id = NULLIF(?, 0),
         assigned_location_id = NULLIF(?, 0),
         status = ?,
-        main_contractor_id = IF(? > 0, ?, main_contractor_id)
+        main_contractor_id = IF(? > 0, ?, main_contractor_id),
+        unit_branch_id = NULLIF(?, 0),
+        category_id = NULLIF(?, 0)
         WHERE id = ?';
     $up = $conn->prepare($sql);
     if ($up) {
         $up->bind_param(
-            'isssssssssssssssssiiiiiii',
+            'isssssssssssssssssiiiiiiiii',
             $companyId,
             $gender, $gender,
             $blood, $blood,
@@ -2212,6 +2233,8 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
             $status,
             $mainContractorId,
             $mainContractorId,
+            $unitBranchId,
+            $categoryId,
             $employeeId
         );
         $up->execute();
@@ -2235,6 +2258,222 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
     if ($famNames && function_exists('saveEmployeeFamilyMembers')) {
         saveEmployeeFamilyMembers($conn, $employeeId, $famNames, $famRels, $famOccs);
     }
+}
+
+/**
+ * Compact key for unit / category name matching (Unit-1, UNIT - 1, rCB).
+ */
+function employeeMasterKey($name)
+{
+    return strtolower(preg_replace('/[^a-z0-9]+/i', '', (string) $name));
+}
+
+/**
+ * Match an Excel / note label to an existing unit branch or category.
+ * Does not create a master row.
+ */
+function employeeMatchCompanyMasterId($conn, $table, $name, $companyId)
+{
+    $allowed = ['unit_branches' => true, 'employee_categories' => true];
+    $name = trim((string) $name);
+    $companyId = (int) $companyId;
+    if ($name === '' || $companyId <= 0 || empty($allowed[$table]) || !$conn) {
+        return 0;
+    }
+
+    $key = employeeMasterKey($name);
+    if ($key === '') {
+        return 0;
+    }
+    $aliases = [];
+    if ($table === 'unit_branches') {
+        $aliases = [
+            'unit1' => 'unit1',
+            'unit01' => 'unit1',
+            'unit3' => 'unit3',
+            'unit03' => 'unit3',
+            'rcb' => 'rcb',
+        ];
+    } else {
+        $aliases = [
+            'adminstaff' => 'administrationstaff',
+            'administrationstaff' => 'administrationstaff',
+            'officestaff' => 'officestaff',
+        ];
+    }
+    $want = $aliases[$key] ?? $key;
+
+    $stmt = $conn->prepare(
+        "SELECT id, name FROM `{$table}` WHERE company_id = ? AND status = 1 ORDER BY id ASC"
+    );
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('i', $companyId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $exact = 0;
+    $prefix = 0;
+    while ($res && ($row = $res->fetch_assoc())) {
+        $nk = employeeMasterKey($row['name'] ?? '');
+        if ($nk === $key || $nk === $want) {
+            $exact = (int) $row['id'];
+            break;
+        }
+        if ($prefix <= 0 && $want !== '' && strpos($nk, $want) === 0) {
+            $prefix = (int) $row['id'];
+        }
+        if ($prefix <= 0 && $table === 'unit_branches' && $want === 'rcb' && strpos($nk, 'rcb') !== false) {
+            $prefix = (int) $row['id'];
+        }
+    }
+    $stmt->close();
+    return $exact > 0 ? $exact : $prefix;
+}
+
+/**
+ * Read Unit / Category labels stored in extra_note during Excel import.
+ * @return array{unit:string,category:string}
+ */
+function employeeParseUnitCategoryNote($note)
+{
+    $note = (string) $note;
+    $unit = '';
+    $category = '';
+    if (preg_match('/(?:^|\|)\s*Unit\s*:\s*([^|]+)/i', $note, $m)) {
+        $unit = trim($m[1]);
+    }
+    if (preg_match('/(?:^|\|)\s*Category\s*:\s*([^|]+)/i', $note, $m)) {
+        $category = trim($m[1]);
+    }
+    return ['unit' => $unit, 'category' => $category];
+}
+
+/**
+ * Drop Unit / Category pieces from extra_note after they are saved on the employee.
+ */
+function employeeStripUnitCategoryNote($note, $stripUnit, $stripCategory)
+{
+    $parts = preg_split('/\s*\|\s*/', (string) $note);
+    $keep = [];
+    foreach ($parts as $part) {
+        $part = trim((string) $part);
+        if ($part === '') {
+            continue;
+        }
+        if ($stripUnit && preg_match('/^Unit\s*:/i', $part)) {
+            continue;
+        }
+        if ($stripCategory && preg_match('/^Category\s*:/i', $part)) {
+            continue;
+        }
+        $keep[] = $part;
+    }
+    return implode(' | ', $keep);
+}
+
+/**
+ * Fill empty unit_branch_id / category_id from extra_note for every employee.
+ * Safe to re-run: already filled fields are left as they are.
+ * @return array{unit:int,category:int,notes:int,unmatched:int}
+ */
+function employeeBackfillUnitCategoryFromNotes($conn)
+{
+    ensureEmployeesTable($conn);
+    $out = ['unit' => 0, 'category' => 0, 'notes' => 0, 'unmatched' => 0];
+    $res = $conn->query(
+        "SELECT id, company_id, extra_note, unit_branch_id, category_id
+         FROM employees
+         WHERE extra_note IS NOT NULL AND TRIM(extra_note) <> ''
+           AND (extra_note LIKE '%Unit:%' OR extra_note LIKE '%Category:%')"
+    );
+    if (!$res) {
+        return $out;
+    }
+    $up = $conn->prepare(
+        'UPDATE employees SET unit_branch_id = NULLIF(?, 0), category_id = NULLIF(?, 0), extra_note = ? WHERE id = ?'
+    );
+    if (!$up) {
+        return $out;
+    }
+    while ($row = $res->fetch_assoc()) {
+        $companyId = (int) ($row['company_id'] ?? 0);
+        $parsed = employeeParseUnitCategoryNote($row['extra_note'] ?? '');
+        $unitId = (int) ($row['unit_branch_id'] ?? 0);
+        $catId = (int) ($row['category_id'] ?? 0);
+        $stripUnit = false;
+        $stripCat = false;
+
+        if ($unitId <= 0 && $parsed['unit'] !== '') {
+            $unitId = employeeMatchCompanyMasterId($conn, 'unit_branches', $parsed['unit'], $companyId);
+            if ($unitId > 0) {
+                $out['unit']++;
+                $stripUnit = true;
+            } else {
+                $out['unmatched']++;
+            }
+        } elseif ($unitId > 0 && $parsed['unit'] !== '') {
+            $stripUnit = true;
+        }
+
+        if ($catId <= 0 && $parsed['category'] !== '') {
+            $catId = employeeMatchCompanyMasterId($conn, 'employee_categories', $parsed['category'], $companyId);
+            if ($catId > 0) {
+                $out['category']++;
+                $stripCat = true;
+            } else {
+                $out['unmatched']++;
+            }
+        } elseif ($catId > 0 && $parsed['category'] !== '') {
+            $stripCat = true;
+        }
+
+        if (!$stripUnit && !$stripCat) {
+            continue;
+        }
+        $note = employeeStripUnitCategoryNote($row['extra_note'] ?? '', $stripUnit, $stripCat);
+        $id = (int) $row['id'];
+        $up->bind_param('iisi', $unitId, $catId, $note, $id);
+        if ($up->execute()) {
+            $out['notes']++;
+        }
+    }
+    $up->close();
+    return $out;
+}
+
+/**
+ * Find or create a company-scoped master row (unit branch / category) by name.
+ */
+function employeeImportEnsureCompanyMaster($conn, $table, $name, $companyId)
+{
+    $allowed = ['unit_branches' => true, 'employee_categories' => true];
+    $name = trim((string) $name);
+    $companyId = (int) $companyId;
+    if ($name === '' || $companyId <= 0 || empty($allowed[$table])) {
+        return 0;
+    }
+    $matched = employeeMatchCompanyMasterId($conn, $table, $name, $companyId);
+    if ($matched > 0) {
+        return $matched;
+    }
+    if ($table === 'unit_branches') {
+        $ins = $conn->prepare(
+            'INSERT INTO unit_branches (company_id, name, address, sort_order, status) VALUES (?, ?, NULL, 0, 1)'
+        );
+    } else {
+        $ins = $conn->prepare(
+            'INSERT INTO employee_categories (company_id, name, sort_order, status) VALUES (?, ?, 0, 1)'
+        );
+    }
+    if (!$ins) {
+        return 0;
+    }
+    $ins->bind_param('is', $companyId, $name);
+    $ok = $ins->execute();
+    $id = $ok ? (int) $conn->insert_id : 0;
+    $ins->close();
+    return $id;
 }
 
 /**

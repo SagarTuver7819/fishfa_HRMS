@@ -552,6 +552,96 @@ function getActiveCompanies($conn = null)
     return $rows;
 }
 
+/**
+ * Active unit / branches. $companyId 0 = all companies.
+ * @return array<int,array>
+ */
+function getActiveUnitBranches($companyId = 0, $conn = null)
+{
+    return companyActiveNamedRows('unit_branches', (int) $companyId, $conn);
+}
+
+/**
+ * Active employee categories. $companyId 0 = all companies.
+ * @return array<int,array>
+ */
+function getActiveEmployeeCategories($companyId = 0, $conn = null)
+{
+    return companyActiveNamedRows('employee_categories', (int) $companyId, $conn);
+}
+
+/**
+ * @return array<int,array>
+ */
+function companyActiveNamedRows($table, $companyId, $conn = null)
+{
+    $allowed = ['unit_branches' => true, 'employee_categories' => true];
+    if (empty($allowed[$table])) {
+        return [];
+    }
+    $closeAfter = false;
+    if ($conn === null) {
+        $conn = getDBConnection();
+        $closeAfter = true;
+    }
+    ensureCompaniesSchema($conn);
+    $companyId = (int) $companyId;
+    $rows = [];
+    if ($companyId > 0) {
+        $stmt = $conn->prepare(
+            "SELECT id, company_id, name FROM `{$table}`
+             WHERE status = 1 AND company_id = ?
+             ORDER BY sort_order ASC, name ASC"
+        );
+        if ($stmt) {
+            $stmt->bind_param('i', $companyId);
+            $stmt->execute();
+            $res = $stmt->get_result();
+            while ($res && ($row = $res->fetch_assoc())) {
+                $rows[] = $row;
+            }
+            $stmt->close();
+        }
+    } else {
+        $res = $conn->query(
+            "SELECT id, company_id, name FROM `{$table}`
+             WHERE status = 1
+             ORDER BY company_id ASC, sort_order ASC, name ASC"
+        );
+        while ($res && ($row = $res->fetch_assoc())) {
+            $rows[] = $row;
+        }
+    }
+    if ($closeAfter) {
+        $conn->close();
+    }
+    return $rows;
+}
+
+/**
+ * Return master id only when it belongs to the company and is active.
+ */
+function companyScopedMasterId($conn, $table, $id, $companyId)
+{
+    $allowed = ['unit_branches' => true, 'employee_categories' => true];
+    $id = (int) $id;
+    $companyId = (int) $companyId;
+    if ($id <= 0 || $companyId <= 0 || empty($allowed[$table]) || !$conn) {
+        return 0;
+    }
+    $stmt = $conn->prepare(
+        "SELECT id FROM `{$table}` WHERE id = ? AND company_id = ? AND status = 1 LIMIT 1"
+    );
+    if (!$stmt) {
+        return 0;
+    }
+    $stmt->bind_param('ii', $id, $companyId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return $row ? (int) $row['id'] : 0;
+}
+
 function getCompanyById($id, $conn = null)
 {
     $id = (int) $id;

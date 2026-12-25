@@ -117,11 +117,15 @@ $reporters    = getReportingEmployees($empId);
 
 require_once __DIR__ . '/../includes/company_helper.php';
 $companyChoices = getActiveCompanies();
+$unitBranches = getActiveUnitBranches(0);
+$empCategories = getActiveEmployeeCategories(0);
 // Add/Edit form: always show Company dropdown. Admin can change company.
 $canPickCompany = (function_exists('isSystemAdminUser') && isSystemAdminUser())
     || (function_exists('isAdmin') && isAdmin())
     || (function_exists('seesAllCompanies') && seesAllCompanies());
 $selectedCompanyId = (int) empField($employee, 'company_id', 0);
+$selectedUnitId = (int) empField($employee, 'unit_branch_id', 0);
+$selectedCategoryId = (int) empField($employee, 'category_id', 0);
 if ($selectedCompanyId <= 0) {
     $selectedCompanyId = (int) getCurrentCompanyId();
 }
@@ -254,6 +258,30 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                     <?php if (!$canPickCompany): ?>
                         <input type="hidden" name="company_id" value="<?php echo (int) $selectedCompanyId; ?>">
                     <?php endif; ?>
+                </div>
+                <div class="form-group"><label>Unit</label>
+                    <select name="unit_branch_id" id="empUnitBranchId" class="form-control">
+                        <option value="">— Select Unit —</option>
+                        <?php foreach ($unitBranches as $ub): ?>
+                            <option value="<?php echo (int) $ub['id']; ?>"
+                                    data-company-id="<?php echo (int) ($ub['company_id'] ?? 0); ?>"
+                                    <?php echo ((int) $ub['id'] === $selectedUnitId) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars((string) $ub['name']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group"><label>Category</label>
+                    <select name="category_id" id="empCategoryId" class="form-control">
+                        <option value="">— Select Category —</option>
+                        <?php foreach ($empCategories as $cat): ?>
+                            <option value="<?php echo (int) $cat['id']; ?>"
+                                    data-company-id="<?php echo (int) ($cat['company_id'] ?? 0); ?>"
+                                    <?php echo ((int) $cat['id'] === $selectedCategoryId) ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars((string) $cat['name']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
             </div>
 

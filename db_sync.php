@@ -89,7 +89,12 @@ try {
     }
 
     ensureEmployeesTable($conn);
-    $log[] = 'Employees table + extra columns ready (pay_type, office fields, emergency contact name/relation, gender, blood_group, marital, photo, pf_start_date, pf contributions, family, company_id, import_source = excel marker, department_id nullable for import-then-fix).';
+    $log[] = 'Employees table + extra columns ready (pay_type, office fields, emergency contact name/relation, gender, blood_group, marital, photo, pf_start_date, pf contributions, family, company_id, unit_branch_id, category_id, import_source = excel marker, department_id nullable for import-then-fix).';
+    $unitCatFill = employeeBackfillUnitCategoryFromNotes($conn);
+    $log[] = 'Unit/Category filled from extra_note: unit=' . (int) $unitCatFill['unit']
+        . ', category=' . (int) $unitCatFill['category']
+        . ', notes updated=' . (int) $unitCatFill['notes']
+        . ', unmatched=' . (int) $unitCatFill['unmatched'] . '.';
 
     ensureMasterTables($conn);
     $log[] = 'Masters tables ready (incl. holidays.from/to dates, company-scoped dept/designation/shift/salary). Sub Department seeded from Department names where missing.';
@@ -263,6 +268,8 @@ try {
         'employee_categories table' => dbSyncHasTable($conn, 'employee_categories'),
         'users.company_id' => dbSyncHasColumn($conn, 'users', 'company_id'),
         'employees.company_id' => dbSyncHasColumn($conn, 'employees', 'company_id'),
+        'employees.unit_branch_id' => dbSyncHasColumn($conn, 'employees', 'unit_branch_id'),
+        'employees.category_id' => dbSyncHasColumn($conn, 'employees', 'category_id'),
         'departments.company_id' => dbSyncHasColumn($conn, 'departments', 'company_id'),
         'designations.company_id' => dbSyncHasColumn($conn, 'designations', 'company_id'),
         'shifts.company_id' => dbSyncHasColumn($conn, 'shifts', 'company_id'),

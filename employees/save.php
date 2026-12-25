@@ -428,6 +428,19 @@ if ($savedId > 0) {
         $asStmt->execute();
         $asStmt->close();
 
+        $unitBranchId = companyScopedMasterId($conn, 'unit_branches', (int) ($_POST['unit_branch_id'] ?? 0), $sessionCompanyId);
+        $categoryId = companyScopedMasterId($conn, 'employee_categories', (int) ($_POST['category_id'] ?? 0), $sessionCompanyId);
+        $unitNull = $unitBranchId > 0 ? (string) $unitBranchId : '';
+        $catNull = $categoryId > 0 ? (string) $categoryId : '';
+        $ucStmt = $conn->prepare(
+            'UPDATE employees SET unit_branch_id = NULLIF(?, \'\'), category_id = NULLIF(?, \'\') WHERE id = ?'
+        );
+        if ($ucStmt) {
+            $ucStmt->bind_param('ssi', $unitNull, $catNull, $savedId);
+            $ucStmt->execute();
+            $ucStmt->close();
+        }
+
         employeeRecordLocationChange(
             $conn,
             $savedId,

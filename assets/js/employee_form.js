@@ -46,7 +46,11 @@
         });
         if (current && $select.find('option[value="' + current.replace(/"/g, '\\"') + '"]:not(:disabled)').length) {
             $select.val(current);
-        } else if ($select.attr('id') === 'empDepartmentId') {
+        } else if (
+            $select.attr('id') === 'empDepartmentId'
+            || $select.attr('id') === 'empUnitBranchId'
+            || $select.attr('id') === 'empCategoryId'
+        ) {
             $select.val('');
         }
         if ($select.hasClass('select2-hidden-accessible')) {
@@ -57,6 +61,8 @@
     function applyCompanyFilter() {
         filterByCompany($('#empDepartmentId'), true);
         filterByCompany($('select[name="designation"]'), true);
+        filterByCompany($('#empUnitBranchId'), true);
+        filterByCompany($('#empCategoryId'), true);
         $('#empDepartmentId').trigger('change');
     }
 

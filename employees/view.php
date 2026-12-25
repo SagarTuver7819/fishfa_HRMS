@@ -944,6 +944,8 @@ $tabUrl = function ($t) use ($baseQs, $year, $month) {
                 </div>
                 <dl class="info-list">
                     <div class="info-row"><dt>Department</dt><dd><?php echo showVal($emp['department_name']); ?></dd></div>
+                    <div class="info-row"><dt>Unit</dt><dd><?php echo showVal($emp['unit_branch_name'] ?? ''); ?></dd></div>
+                    <div class="info-row"><dt>Category</dt><dd><?php echo showVal($emp['category_name'] ?? ''); ?></dd></div>
                     <div class="info-row"><dt>Emp Desk No</dt><dd><?php echo showVal($emp['desk_no'] ?? ''); ?></dd></div>
                     <div class="info-row"><dt>Canteen Use</dt><dd><?php echo (($emp['canteen_use'] ?? 'No') === 'Yes') ? 'Yes' : 'No'; ?></dd></div>
                     <?php if (isSalesOnFieldDepartment($emp)): ?>
