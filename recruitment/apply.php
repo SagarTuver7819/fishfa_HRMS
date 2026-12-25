@@ -68,6 +68,7 @@ $descQuestions = recruitmentDescriptiveQuestions();
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css">
     <link rel="stylesheet" href="<?php echo app_url('assets/css/recruitment_apply.css'); ?>?v=<?php echo $cssV; ?>">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/css/select2.min.css">
 </head>
 <body class="rec-page"<?php echo $hasDraft ? ' data-rec-restore="1"' : ''; ?>>
 <div class="rec-bg" aria-hidden="true">
@@ -376,6 +377,7 @@ $descQuestions = recruitmentDescriptiveQuestions();
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
 <script>
 window.REC_DRAFT = <?php echo json_encode([
@@ -385,5 +387,6 @@ window.REC_DRAFT = <?php echo json_encode([
 ], JSON_UNESCAPED_UNICODE); ?>;
 </script>
 <script src="<?php echo app_url('assets/js/recruitment_apply.js'); ?>?v=<?php echo $jsV; ?>"></script>
+<script src="<?php echo app_url('assets/js/select2_init.js'); ?>?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/select2_init.js'); ?>"></script>
 </body>
 </html>

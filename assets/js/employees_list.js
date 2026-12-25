@@ -62,9 +62,40 @@
         }
     });
 
-    jQuery('#empFilterCompany, #empFilterDept, #empFilterDesig').on('change', function () {
+    function syncDeptFilterByCompany() {
+        var cid = String(jQuery('#empFilterCompany').val() || '');
+        var $dept = jQuery('#empFilterDept');
+        if (!$dept.length) {
+            return;
+        }
+        $dept.find('option').each(function () {
+            var $opt = jQuery(this);
+            if (!$opt.val() || $opt.val() === '-1') {
+                $opt.prop('disabled', false).show();
+                return;
+            }
+            var oc = String($opt.attr('data-company-id') || '0');
+            var show = !cid || oc === '0' || oc === cid;
+            $opt.prop('disabled', !show);
+            if (show) { $opt.show(); } else { $opt.hide(); }
+        });
+        var cur = String($dept.val() || '');
+        if (cur && $dept.find('option[value="' + cur + '"]:disabled').length) {
+            $dept.val('');
+        }
+        if ($dept.hasClass('select2-hidden-accessible')) {
+            $dept.trigger('change.select2');
+        }
+    }
+
+    jQuery('#empFilterCompany').on('change', function () {
+        syncDeptFilterByCompany();
         table.draw();
     });
+    jQuery('#empFilterDept, #empFilterDesig').on('change', function () {
+        table.draw();
+    });
+    syncDeptFilterByCompany();
     jQuery('#empFilterClear').on('click', function () {
         jQuery('#empFilterCompany, #empFilterDept, #empFilterDesig').val('').trigger('change.select2');
         table.search('').draw();

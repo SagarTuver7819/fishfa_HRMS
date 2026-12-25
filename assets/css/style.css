@@ -3139,6 +3139,21 @@ body > .select2-container--open {
     height: 38px;
 }
 
+/* Hidden native select must never flash its OS dropdown (label click / focus) */
+select.select2-hidden-accessible {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
 /* Required data missing (e.g. after import) → soft highlight, fix manually */
 #employeesTable tbody tr.emp-incomplete > td {
     background: #fff4e0 !important;

@@ -106,6 +106,75 @@
         }
     });
 
+    /**
+     * Label click must not open the hidden native <select> (ugly OS dropdown).
+     * Clicking a label fires both mousedown and click; blocking only mousedown
+     * still lets the click activate the native select. Capture phase, all pages.
+     */
+    function selectForLabel(label) {
+        if (!label) return null;
+        if (label.htmlFor) {
+            var byId = document.getElementById(label.htmlFor);
+            if (byId && byId.tagName === 'SELECT') return byId;
+        }
+        return label.querySelector('select');
+    }
+
+    function select2FromLabel(label) {
+        var sel = selectForLabel(label);
+        if (!sel || sel.disabled || sel.classList.contains('no-select2')) return null;
+        var $sel = $(sel);
+        if (isDataTablesLengthSelect($sel)) return null;
+        if (!$sel.data('select2')) {
+            bindSelect2($sel);
+        }
+        if (!$sel.data('select2')) return null;
+        return $sel;
+    }
+
+    function openSelect2($sel) {
+        var data = $sel.data('select2');
+        if (data && data.isOpen && data.isOpen()) {
+            focusOpenSearch();
+            return;
+        }
+        $sel.select2('open');
+    }
+
+    function guardSelect2Label(e) {
+        var node = e.target;
+        if (node && node.nodeType === 3) node = node.parentElement;
+        if (!node || !node.closest) return;
+        var label = node.closest('label');
+        if (!label) return;
+        var $sel = select2FromLabel(label);
+        if (!$sel) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.type === 'click') {
+            openSelect2($sel);
+        }
+    }
+
+    function guardHiddenNativeSelect(e) {
+        var sel = e.target;
+        if (!sel || sel.tagName !== 'SELECT') return;
+        if (!sel.classList.contains('select2-hidden-accessible')) return;
+        var $sel = $(sel);
+        if (!$sel.data('select2')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (sel.blur) sel.blur();
+        if (e.type === 'mousedown' && !sel.disabled) {
+            openSelect2($sel);
+        }
+    }
+
+    document.addEventListener('mousedown', guardSelect2Label, true);
+    document.addEventListener('click', guardSelect2Label, true);
+    document.addEventListener('mousedown', guardHiddenNativeSelect, true);
+    document.addEventListener('click', guardHiddenNativeSelect, true);
+
     function initAllSelects(root) {
         stripSelect2FromLength(root);
         $(root).find('select').each(function () {
@@ -124,6 +193,27 @@
                 var $wrap = $(e.target).closest('.dataTables_wrapper, .dt-container');
                 stripSelect2FromLength($wrap.length ? $wrap : document);
             });
+        }
+
+        if (window.MutationObserver && document.body) {
+            var mo = new MutationObserver(function (mutations) {
+                for (var i = 0; i < mutations.length; i++) {
+                    var nodes = mutations[i].addedNodes;
+                    if (!nodes) continue;
+                    for (var j = 0; j < nodes.length; j++) {
+                        var node = nodes[j];
+                        if (!node || node.nodeType !== 1) continue;
+                        if (node.tagName === 'SELECT') {
+                            bindSelect2($(node));
+                        } else if (node.querySelectorAll) {
+                            $(node).find('select').each(function () {
+                                bindSelect2($(this));
+                            });
+                        }
+                    }
+                }
+            });
+            mo.observe(document.body, { childList: true, subtree: true });
         }
     });
 })(window.jQuery);

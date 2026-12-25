@@ -86,18 +86,23 @@ $filterScope = '';
 if (function_exists('seesAllCompanies') && !seesAllCompanies() && getCurrentCompanyId() > 0) {
     $filterScope = ' AND company_id = ' . (int) getCurrentCompanyId();
 }
+$canFilterAllCompanies = (function_exists('isSystemAdminUser') && isSystemAdminUser())
+    || (function_exists('seesAllCompanies') && seesAllCompanies());
 $filterCompanies = getActiveCompanies($filterConn);
 $showCompanyFilter = true;
-if (!(function_exists('seesAllCompanies') && seesAllCompanies()) && getCurrentCompanyId() > 0) {
+if (!$canFilterAllCompanies && getCurrentCompanyId() > 0) {
     $cidNow = (int) getCurrentCompanyId();
     $filterCompanies = array_values(array_filter($filterCompanies, static function ($c) use ($cidNow) {
         return (int) ($c['id'] ?? 0) === $cidNow;
     }));
 }
+if ($canFilterAllCompanies) {
+    $filterScope = '';
+}
 $filterDepts = [];
 if ($isAllReport) {
     $allowedFilterDepts = allowedDepartmentsFor('employees', 'view');
-    $fq = $filterConn->query("SELECT id, department_name FROM departments WHERE status = 1{$filterScope} ORDER BY department_name");
+    $fq = $filterConn->query("SELECT id, department_name, company_id FROM departments WHERE status = 1{$filterScope} ORDER BY department_name");
     while ($fq && ($fr = $fq->fetch_assoc())) {
         if (is_array($allowedFilterDepts) && !in_array((int) $fr['id'], array_map('intval', $allowedFilterDepts), true)) {
             continue;
@@ -204,7 +209,7 @@ while ($fq && ($fr = $fq->fetch_assoc())) {
                     <option value="">All Departments</option>
                     <option value="-1">— No department —</option>
                     <?php foreach ($filterDepts as $fd): ?>
-                        <option value="<?php echo (int) $fd['id']; ?>"><?php echo htmlspecialchars($fd['department_name']); ?></option>
+                        <option value="<?php echo (int) $fd['id']; ?>" data-company-id="<?php echo (int) ($fd['company_id'] ?? 0); ?>"><?php echo htmlspecialchars($fd['department_name']); ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -296,7 +301,7 @@ $extraJs = [
     'https://code.jquery.com/jquery-3.7.1.min.js',
     'https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
-    'assets/js/employees_list.js',
+    'assets/js/employees_list.js?v=' . (string) @filemtime(__DIR__ . '/../assets/js/employees_list.js'),
 ];
 require_once __DIR__ . '/../includes/footer.php';
 ?>

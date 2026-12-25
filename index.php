@@ -460,5 +460,6 @@ $selectedRole = isset($_POST['login_as']) && in_array($_POST['login_as'], $uiRol
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 <script src="assets/js/login.js?v=<?php echo @filemtime(__DIR__ . '/assets/js/login.js') ?: time(); ?>"></script>
+<script src="assets/js/select2_init.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/select2_init.js'); ?>"></script>
 </body>
 </html>

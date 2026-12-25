@@ -238,6 +238,12 @@ $homeUrl = app_url('canteen/order.php');
         .name-row .input { height: 44px; }
 
         select { width: 100%; }
+        select.select2-hidden-accessible {
+            position: absolute !important; width: 1px !important; height: 1px !important;
+            margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+            clip: rect(0, 0, 0, 0) !important; clip-path: inset(50%) !important;
+            border: 0 !important; opacity: 0 !important; pointer-events: none !important;
+        }
         .select2-container { width: 100% !important; }
         .select2-container--default .select2-selection--single {
             height: 48px; border: 1.5px solid #e2e8f0; border-radius: 12px; display: flex; align-items: center;
@@ -668,6 +674,7 @@ $homeUrl = app_url('canteen/order.php');
     }
 })(jQuery);
 </script>
+<script src="<?php echo app_url('assets/js/select2_init.js'); ?>?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/select2_init.js'); ?>"></script>
 <?php endif; ?>
 </body>
 </html>
