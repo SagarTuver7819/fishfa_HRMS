@@ -231,8 +231,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($name === '') {
                 $name = trim(($e['first_name'] ?? '') . ' ' . ($e['middle_name'] ?? '') . ' ' . ($e['father_name'] ?? ''));
             }
+            $name = formatPersonName($name);
             $bio = trim((string) ($e['biometric_user_id'] ?? $code));
-            $father = trim((string) ($e['father_name'] ?? ''));
+            $father = formatPersonName($e['father_name'] ?? '');
             $mobile = preg_replace('/\D+/', '', (string) ($e['contact_number'] ?? ''));
             $emergency = preg_replace('/\D+/', '', (string) ($e['other_number'] ?? ''));
             $aadhar = trim((string) ($e['aadhar_card_number'] ?? ''));

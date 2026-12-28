@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/leave_helper.php';
@@ -30,12 +31,12 @@ $userId = (int) ($_SESSION['user_id'] ?? 0);
 
 $row = null;
 if ($id > 0) {
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT lr.id, e.department_id
          FROM leave_requests lr
          INNER JOIN employees e ON e.id = lr.employee_id
          WHERE lr.id = ? LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();

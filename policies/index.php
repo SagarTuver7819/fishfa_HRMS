@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/master_helper.php';
@@ -26,7 +27,7 @@ if ($isEmpOnly) {
     $empDept = 0;
     if ($empId > 0) {
         $connTmp = getDBConnection();
-        $st = $connTmp->prepare('SELECT department_id FROM employees WHERE id = ? LIMIT 1');
+        $st = $connTmp->prepare(unitScopeSql('SELECT department_id FROM employees WHERE id = ? LIMIT 1'));
         $st->bind_param('i', $empId);
         $st->execute();
         $er = $st->get_result()->fetch_assoc();

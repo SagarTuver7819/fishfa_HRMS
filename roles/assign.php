@@ -9,6 +9,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/master_helper.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
 require_once __DIR__ . '/../includes/department_head_helper.php';
+require_once __DIR__ . '/../includes/company_helper.php';
 
 requireAdmin();
 ensureRoleTables();
@@ -24,8 +25,16 @@ if ($roleId <= 0 && $editId <= 0 && $officeStaffRoleId > 0) {
 }
 $departments = getActiveMasterRows('departments', 'sort_order ASC, department_name ASC');
 $employees = fetchEmployeesForRoleAssign(0);
+$unitBranches = getActiveUnitBranches(0);
 $assignments = fetchEmployeePortalAssignments(0); // full list for CRUD visibility
 $editRow = $editId > 0 ? getEmployeePortalUserById($editId) : null;
+$takenUsernames = [];
+$userConn = getDBConnection();
+$userRes = $userConn->query('SELECT username FROM users');
+while ($userRes && ($userRow = $userRes->fetch_assoc())) {
+    $takenUsernames[strtoupper((string) $userRow['username'])] = true;
+}
+$userConn->close();
 
 $formError = '';
 $formData = [];
@@ -64,6 +73,17 @@ $selPass = array_key_exists('password', $formData)
 $selStatus = array_key_exists('status', $formData)
     ? (int) $formData['status']
     : ($editRow ? (int) $editRow['status'] : 1);
+
+$selUnit = array_key_exists('unit_branch_id', $formData)
+    ? (int) $formData['unit_branch_id']
+    : (int) ($editRow['unit_branch_id'] ?? 0);
+$selRoleOwnUnit = false;
+foreach ($roles as $r) {
+    if ((int) $r['id'] === $selRole && !empty($r['own_unit_only'])) {
+        $selRoleOwnUnit = true;
+        break;
+    }
+}
 
 $pageTitle = 'Assign Role & Login';
 $useSidebar = true;
@@ -117,7 +137,8 @@ if (isset($_GET['msg'])) {
             Office Staff = normal employee login (self leave apply) ·
             Department Head = after setting head in <a href="<?php echo app_url('roles/department_heads.php'); ?>">Department Heads</a> ·
             Payroll Head = leave approve all depts ·
-            HR Head = HR + leave view/approve
+            HR Head = HR + leave view/approve ·
+            Unit roles = only the selected unit's data
         </div>
 
         <?php if ($formError !== ''): ?>
@@ -133,7 +154,7 @@ if (isset($_GET['msg'])) {
                     <select name="custom_role_id" id="assignRoleId" class="form-control" required>
                         <option value="">Select Role</option>
                         <?php foreach ($roles as $r): ?>
-                            <option value="<?php echo (int) $r['id']; ?>" <?php echo $selRole === (int) $r['id'] ? 'selected' : ''; ?>>
+                            <option value="<?php echo (int) $r['id']; ?>" data-own-unit="<?php echo !empty($r['own_unit_only']) ? 1 : 0; ?>" <?php echo $selRole === (int) $r['id'] ? 'selected' : ''; ?>>
                                 <?php echo htmlspecialchars($r['name']); ?>
                             </option>
                         <?php endforeach; ?>
@@ -168,10 +189,19 @@ if (isset($_GET['msg'])) {
                                 $label .= ' · already has login';
                             }
                             $eDept = (int) ($e['department_id'] ?? 0);
+                            $suggestUser = (string) ($e['portal_username'] ?? '');
+                            if ($suggestUser === '') {
+                                $suggestUser = employeePortalUsernameFromName($e['employee_name'] ?? '', $e['father_husband_name'] ?? '', $takenUsernames);
+                            }
+                            if ($suggestUser === '') {
+                                $suggestUser = (string) ($e['employee_code'] ?? '');
+                            }
                             ?>
                             <option value="<?php echo (int) $e['id']; ?>"
-                                    data-code="<?php echo htmlspecialchars($e['employee_code'] ?? ''); ?>"
+                                    data-code="<?php echo htmlspecialchars($suggestUser); ?>"
                                     data-dept="<?php echo $eDept; ?>"
+                                    data-unit="<?php echo (int) ($e['unit_branch_id'] ?? 0); ?>"
+                                    data-company="<?php echo (int) ($e['company_id'] ?? 0); ?>"
                                     <?php echo $selEmp === (int) $e['id'] ? 'selected' : ''; ?>
                                     <?php echo ($selDept > 0 && $eDept !== $selDept) ? 'hidden disabled' : ''; ?>>
                                 <?php echo htmlspecialchars($label); ?>
@@ -182,11 +212,27 @@ if (isset($_GET['msg'])) {
                         <input type="hidden" name="employee_id" value="<?php echo (int) $editRow['employee_id']; ?>">
                     <?php endif; ?>
                 </div>
+                <div class="form-group" id="assignUnitGroup" <?php echo $selRoleOwnUnit ? '' : 'style="display:none;"'; ?>>
+                    <label for="assignUnitId">Unit <span class="req">*</span></label>
+                    <select name="unit_branch_id" id="assignUnitId" class="form-control"
+                            data-company="<?php echo (int) ($editRow['emp_company_id'] ?? 0); ?>"
+                            <?php echo $selRoleOwnUnit ? 'required' : 'disabled'; ?>>
+                        <option value="">Select Unit</option>
+                        <?php foreach ($unitBranches as $ub): ?>
+                            <option value="<?php echo (int) $ub['id']; ?>"
+                                    data-company="<?php echo (int) ($ub['company_id'] ?? 0); ?>"
+                                    <?php echo $selUnit === (int) $ub['id'] ? 'selected' : ''; ?>>
+                                <?php echo htmlspecialchars((string) $ub['name']); ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <small class="form-hint">This login will see only this unit's data. The employee's unit is updated too.</small>
+                </div>
                 <div class="form-group">
                     <label for="assignUsername">Login Username <span class="req">*</span></label>
                     <input type="text" name="username" id="assignUsername" class="form-control" required maxlength="50"
                            value="<?php echo htmlspecialchars($selUser); ?>" autocomplete="off"
-                           placeholder="Default: employee code">
+                           placeholder="Default: employee's own name">
                 </div>
                 <div class="form-group">
                     <label for="assignPassword">Password <?php echo $editRow ? '' : '<span class="req" id="assignPassReq">*</span>'; ?></label>
@@ -241,6 +287,7 @@ if (isset($_GET['msg'])) {
                         <th>Password</th>
                         <th>Role</th>
                         <th>Department</th>
+                        <th>Unit Access</th>
                         <th>Status</th>
                         <th>Actions</th>
                     </tr>
@@ -248,7 +295,7 @@ if (isset($_GET['msg'])) {
                 <tbody>
                 <?php if (empty($assignments)): ?>
                     <tr>
-                        <td colspan="9" class="text-muted" style="text-align:center;padding:24px;">
+                        <td colspan="10" class="text-muted" style="text-align:center;padding:24px;">
                             No employee logins assigned yet.
                         </td>
                     </tr>
@@ -262,6 +309,7 @@ if (isset($_GET['msg'])) {
                             <td><code class="assign-pass-show"><?php echo htmlspecialchars((string) ($a['password'] ?? '')); ?></code></td>
                             <td><?php echo htmlspecialchars($a['role_name'] ?? '—'); ?></td>
                             <td><?php echo htmlspecialchars($a['department_name'] ?? '—'); ?></td>
+                            <td><?php echo !empty($a['own_unit_only']) ? htmlspecialchars((string) ($a['unit_name'] ?? 'No unit')) : 'All units'; ?></td>
                             <td>
                                 <?php if ((int) $a['status'] === 1): ?>
                                     <span class="badge badge-success">Active</span>

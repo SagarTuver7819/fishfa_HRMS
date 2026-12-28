@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/salary_register_helper.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/payroll_helper.php';
 require_once __DIR__ . '/employee_helper.php';
 require_once __DIR__ . '/auth.php';
@@ -78,7 +79,7 @@ function getMonthlyJoiningExitReport($month, $year, $deptId = 0)
     }
     $sql .= ' ORDER BY d.department_name ASC, e.employee_name ASC';
 
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare(unitScopeSql($sql));
     $stmt->bind_param($types, ...$params);
     $stmt->execute();
     $emps = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);

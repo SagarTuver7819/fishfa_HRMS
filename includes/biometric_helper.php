@@ -1,9 +1,11 @@
 <?php
+require_once __DIR__ . '/text_case.php';
 /**
  * Biometric / Old CRM machines — link, sync, machine-wise logs
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/employee_helper.php';
 require_once __DIR__ . '/attendance_helper.php';
 
@@ -599,6 +601,14 @@ function biometricMatchMachineId(array $machines, $recordsSource, $deviceIp)
  */
 function biometricSyncFromOcean($fromDate = '', $toDate = '', $machineIdFilter = 0)
 {
+    // Machine sync maps punches for every unit.
+    return unitScopeBypass(static function () use ($fromDate, $toDate, $machineIdFilter) {
+        return biometricSyncFromOceanRun($fromDate, $toDate, $machineIdFilter);
+    });
+}
+
+function biometricSyncFromOceanRun($fromDate = '', $toDate = '', $machineIdFilter = 0)
+{
     @set_time_limit(600);
     @ini_set('max_execution_time', '600');
     @ini_set('memory_limit', '512M');
@@ -777,6 +787,7 @@ function biometricSyncFromOcean($fromDate = '', $toDate = '', $machineIdFilter =
                     if ($localEmpId > 0 && $empName === '' && !empty($resolveCache['names'][$localEmpId])) {
                         $empName = $resolveCache['names'][$localEmpId];
                     }
+                    $empName = formatPersonName($empName);
 
                     $oceanId = (int) ($row['id'] ?? 0);
                     $txn = trim((string) ($row['txn_id'] ?? ''));
@@ -1212,12 +1223,12 @@ function biometricDashboardStats()
         $stats['machines_active'] = (int) $row['a'];
         $stats['last_sync_at'] = $row['last_sync'];
     }
-    $r2 = $conn->query(
+    $r2 = $conn->query(unitScopeSql(
         "SELECT COUNT(*) AS t,
                 SUM(CASE WHEN attendance_date = CURDATE() THEN 1 ELSE 0 END) AS today,
                 SUM(CASE WHEN employee_id IS NOT NULL AND employee_id > 0 THEN 1 ELSE 0 END) AS matched
          FROM machine_attendance_logs"
-    );
+    ));
     if ($r2 && ($row = $r2->fetch_assoc())) {
         $stats['logs_total'] = (int) $row['t'];
         $stats['logs_today'] = (int) $row['today'];
@@ -1232,12 +1243,12 @@ function biometricLogCountByMachine()
     $conn = getDBConnection();
     ensureBiometricTables($conn);
     $map = [];
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT machine_id, COUNT(*) AS c
          FROM machine_attendance_logs
          WHERE machine_id IS NOT NULL
          GROUP BY machine_id"
-    );
+    ));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $map[(int) $r['machine_id']] = (int) $r['c'];
@@ -1268,10 +1279,10 @@ function linkMachineLogsToEmployee($employeeId, $biometricCode = '', $logId = 0,
     $conn = getDBConnection();
     ensureBiometricTables($conn);
 
-    $est = $conn->prepare(
+    $est = $conn->prepare(unitScopeSql(
         "SELECT id, employee_code, employee_name, biometric_user_id
          FROM employees WHERE id = ? LIMIT 1"
-    );
+    ));
     $est->bind_param('i', $employeeId);
     $est->execute();
     $emp = $est->get_result()->fetch_assoc();
@@ -1283,7 +1294,7 @@ function linkMachineLogsToEmployee($employeeId, $biometricCode = '', $logId = 0,
 
     $codes = [];
     if ($logId > 0) {
-        $lst = $conn->prepare('SELECT id, employee_code, biometric_user_id FROM machine_attendance_logs WHERE id = ? LIMIT 1');
+        $lst = $conn->prepare(unitScopeSql('SELECT id, employee_code, biometric_user_id FROM machine_attendance_logs WHERE id = ? LIMIT 1'));
         $lst->bind_param('i', $logId);
         $lst->execute();
         $log = $lst->get_result()->fetch_assoc();
@@ -1373,7 +1384,7 @@ function unlinkMachineLogEmployee($logId, $clearMap = false)
     $logId = (int) $logId;
     $conn = getDBConnection();
     ensureBiometricTables($conn);
-    $lst = $conn->prepare('SELECT employee_code, biometric_user_id FROM machine_attendance_logs WHERE id = ? LIMIT 1');
+    $lst = $conn->prepare(unitScopeSql('SELECT employee_code, biometric_user_id FROM machine_attendance_logs WHERE id = ? LIMIT 1'));
     $lst->bind_param('i', $logId);
     $lst->execute();
     $log = $lst->get_result()->fetch_assoc();
@@ -1407,6 +1418,13 @@ function unlinkMachineLogEmployee($logId, $clearMap = false)
  * Never writes to attendance_punches / day_status.
  */
 function autoLinkMachineLogs($limit = 50000)
+{
+    return unitScopeBypass(static function () use ($limit) {
+        return autoLinkMachineLogsRun($limit);
+    });
+}
+
+function autoLinkMachineLogsRun($limit = 50000)
 {
     $conn = getDBConnection();
     ensureBiometricTables($conn);
@@ -1459,14 +1477,14 @@ function fetchEmployeesForMachineLink()
 {
     $conn = getDBConnection();
     $rows = [];
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT e.id, e.employee_code, e.employee_name, e.biometric_user_id, e.department_id,
                 d.department_name
          FROM employees e
          LEFT JOIN departments d ON d.id = e.department_id
          WHERE e.status = 1
          ORDER BY e.employee_code ASC, e.employee_name ASC"
-    );
+    ));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;
@@ -1541,7 +1559,7 @@ function getMachineWiseMonthGrid($month, $year, $machineId = 0, $deptId = 0, $em
             WHERE {$where}
             ORDER BY COALESCE(e.employee_code, l.employee_code) ASC,
                      l.attendance_date ASC, l.punch_time ASC, l.id ASC";
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();
@@ -1710,12 +1728,12 @@ function getMachineWiseDaySheet($codeOrEmpId, $fromDate, $toDate, $machineId = 0
         $params[] = $machineId;
     }
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT attendance_date, punch_time, punch_type, employee_code, employee_name, employee_id, biometric_user_id
          FROM machine_attendance_logs
          WHERE {$where}
          ORDER BY attendance_date ASC, punch_time ASC, id ASC"
-    );
+    ));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();
@@ -1736,7 +1754,7 @@ function getMachineWiseDaySheet($codeOrEmpId, $fromDate, $toDate, $machineId = 0
     $st->close();
 
     if ($meta['employee_id'] > 0) {
-        $es = $conn->prepare('SELECT employee_code, employee_name FROM employees WHERE id = ? LIMIT 1');
+        $es = $conn->prepare(unitScopeSql('SELECT employee_code, employee_name FROM employees WHERE id = ? LIMIT 1'));
         $es->bind_param('i', $meta['employee_id']);
         $es->execute();
         $er = $es->get_result()->fetch_assoc();

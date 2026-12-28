@@ -229,6 +229,9 @@ function payrollCanLock()
     if (function_exists('isAdmin') && isAdmin()) {
         return true;
     }
+    if (function_exists('unitScopeCanWrite') && !unitScopeCanWrite('payroll', 'edit')) {
+        return false;
+    }
     $s = getPayrollApprovalSettings();
     if ($s['maker_user_id'] <= 0) {
         return true;

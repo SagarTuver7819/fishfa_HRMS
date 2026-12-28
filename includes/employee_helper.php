@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/text_case.php';
 require_once __DIR__ . '/company_helper.php';
 
@@ -242,12 +243,12 @@ function employeeWeekOffHistoryRows($employeeId, $conn = null)
     }
     ensureEmployeeWeekOffHistoryTable($conn);
     $rows = [];
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT week_off_day, effective_from
          FROM employee_week_off_history
          WHERE employee_id = ?
          ORDER BY effective_from ASC, id ASC'
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $res = $st->get_result();
@@ -308,7 +309,7 @@ function employeeWeekOffDayOnDate($employeeId, $ymd, $conn = null, $fallback = n
     if ($fallback === null) {
         $fallback = 'Sunday';
         if ($employeeId > 0) {
-            $st = $conn->prepare('SELECT week_off_day FROM employees WHERE id = ? LIMIT 1');
+            $st = $conn->prepare(unitScopeSql('SELECT week_off_day FROM employees WHERE id = ? LIMIT 1'));
             $st->bind_param('i', $employeeId);
             $st->execute();
             $row = $st->get_result()->fetch_assoc();
@@ -355,7 +356,7 @@ function employeeRecordWeekOffChange($conn, $employeeId, $oldWeekOff, $newWeekOf
     $createdBy = $createdBy !== null ? (int) $createdBy : null;
 
     // First change: preserve old week-off for all dates before effective_from
-    $cntSt = $conn->prepare('SELECT COUNT(*) AS c FROM employee_week_off_history WHERE employee_id = ?');
+    $cntSt = $conn->prepare(unitScopeSql('SELECT COUNT(*) AS c FROM employee_week_off_history WHERE employee_id = ?'));
     $cntSt->bind_param('i', $employeeId);
     $cntSt->execute();
     $cnt = (int) ($cntSt->get_result()->fetch_assoc()['c'] ?? 0);
@@ -363,7 +364,7 @@ function employeeRecordWeekOffChange($conn, $employeeId, $oldWeekOff, $newWeekOf
 
     if ($cnt === 0) {
         $seedFrom = '2000-01-01';
-        $stJ = $conn->prepare('SELECT date_of_joining FROM employees WHERE id = ? LIMIT 1');
+        $stJ = $conn->prepare(unitScopeSql('SELECT date_of_joining FROM employees WHERE id = ? LIMIT 1'));
         $stJ->bind_param('i', $employeeId);
         $stJ->execute();
         $jr = $stJ->get_result()->fetch_assoc();
@@ -439,7 +440,7 @@ function getEmployeeLocationHistory($employeeId, $conn = null)
     $employeeId = (int) $employeeId;
     $rows = [];
     if ($employeeId > 0) {
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             'SELECT h.*,
                     u.username AS changed_by_login,
                     u.full_name AS changed_by_name
@@ -447,7 +448,7 @@ function getEmployeeLocationHistory($employeeId, $conn = null)
              LEFT JOIN users u ON u.id = h.created_by
              WHERE h.employee_id = ?
              ORDER BY h.created_at DESC, h.id DESC'
-        );
+        ));
         $stmt->bind_param('i', $employeeId);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -574,7 +575,7 @@ function getEmployeeSalaryHistory($employeeId, $conn = null)
     $employeeId = (int) $employeeId;
     $rows = [];
     if ($employeeId > 0) {
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             'SELECT h.id, h.employee_id, h.old_salary, h.change_amount, h.new_salary, h.effective_date,
                     h.remarks, h.created_by, h.created_at,
                     u.username AS changed_by_login,
@@ -583,7 +584,7 @@ function getEmployeeSalaryHistory($employeeId, $conn = null)
              LEFT JOIN users u ON u.id = h.created_by
              WHERE h.employee_id = ?
              ORDER BY h.effective_date DESC, h.id DESC'
-        );
+        ));
         $stmt->bind_param('i', $employeeId);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -625,12 +626,12 @@ function employeeDecidedSalaryAsOf($employeeId, $asOfDate, $conn = null, $fallba
     $salary = null;
 
     if ($employeeId > 0 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $asOfDate)) {
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             'SELECT new_salary FROM employee_salary_history
              WHERE employee_id = ? AND effective_date <= ?
              ORDER BY effective_date DESC, id DESC
              LIMIT 1'
-        );
+        ));
         if ($stmt) {
             $stmt->bind_param('is', $employeeId, $asOfDate);
             $stmt->execute();
@@ -649,7 +650,7 @@ function employeeDecidedSalaryAsOf($employeeId, $asOfDate, $conn = null, $fallba
             $salary = 0.0;
             $col = $conn->query("SHOW COLUMNS FROM employees LIKE 'decided_salary'");
             if ($col && $col->num_rows > 0) {
-                $st = $conn->prepare('SELECT decided_salary FROM employees WHERE id = ? LIMIT 1');
+                $st = $conn->prepare(unitScopeSql('SELECT decided_salary FROM employees WHERE id = ? LIMIT 1'));
                 if ($st) {
                     $st->bind_param('i', $employeeId);
                     $st->execute();
@@ -703,7 +704,7 @@ function employeeSeedSalaryHistoryIfEmpty($conn, $employeeId, $salary, $effectiv
         return;
     }
     ensureEmployeeSalaryHistoryTable($conn);
-    $chk = $conn->prepare('SELECT id FROM employee_salary_history WHERE employee_id = ? LIMIT 1');
+    $chk = $conn->prepare(unitScopeSql('SELECT id FROM employee_salary_history WHERE employee_id = ? LIMIT 1'));
     $chk->bind_param('i', $employeeId);
     $chk->execute();
     $exists = (bool) $chk->get_result()->fetch_assoc();
@@ -741,11 +742,11 @@ function employeeCorrectCurrentSalary($conn, $employeeId, $salary)
     ensureEmployeeSalaryHistoryTable($conn);
     $today = date('Y-m-d');
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT id, old_salary, new_salary FROM employee_salary_history
          WHERE employee_id = ? AND effective_date <= ?
          ORDER BY effective_date DESC, id DESC LIMIT 1'
-    );
+    ));
     $st->bind_param('is', $employeeId, $today);
     $st->execute();
     $cur = $st->get_result()->fetch_assoc();
@@ -759,11 +760,11 @@ function employeeCorrectCurrentSalary($conn, $employeeId, $salary)
         $up->execute();
         $up->close();
 
-        $nx = $conn->prepare(
+        $nx = $conn->prepare(unitScopeSql(
             'SELECT id, new_salary FROM employee_salary_history
              WHERE employee_id = ? AND effective_date > ?
              ORDER BY effective_date ASC, id ASC LIMIT 1'
-        );
+        ));
         $nx->bind_param('is', $employeeId, $today);
         $nx->execute();
         $next = $nx->get_result()->fetch_assoc();
@@ -808,7 +809,7 @@ function employeeReviseSalary($conn, $employeeId, $changeAmount, $effectiveDate,
         throw new RuntimeException('Enter increase / decrease amount (not zero).');
     }
 
-    $st = $conn->prepare('SELECT decided_salary, date_of_joining FROM employees WHERE id = ? LIMIT 1');
+    $st = $conn->prepare(unitScopeSql('SELECT decided_salary, date_of_joining FROM employees WHERE id = ? LIMIT 1'));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $emp = $st->get_result()->fetch_assoc();
@@ -856,7 +857,7 @@ function employeeReviseSalary($conn, $employeeId, $changeAmount, $effectiveDate,
 
     employeeSyncDecidedSalaryFromHistory($conn, $employeeId);
 
-    $st2 = $conn->prepare('SELECT decided_salary FROM employees WHERE id = ? LIMIT 1');
+    $st2 = $conn->prepare(unitScopeSql('SELECT decided_salary FROM employees WHERE id = ? LIMIT 1'));
     $st2->bind_param('i', $employeeId);
     $st2->execute();
     $synced = (float) ($st2->get_result()->fetch_assoc()['decided_salary'] ?? $newSalary);
@@ -886,12 +887,12 @@ function getEmployeeFamilyMembers($employeeId, $conn = null)
     $employeeId = (int) $employeeId;
     $rows = [];
     if ($employeeId > 0) {
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             'SELECT id, member_name, relation_name, occupation, sort_order
              FROM employee_family_members
              WHERE employee_id = ?
              ORDER BY sort_order ASC, id ASC'
-        );
+        ));
         $stmt->bind_param('i', $employeeId);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -933,7 +934,7 @@ function saveEmployeeFamilyMembers($conn, $employeeId, array $names, array $rela
     $count = max(count($names), count($relations), count($occupations));
     $sort = 0;
     for ($i = 0; $i < $count; $i++) {
-        $name = forceDetailUpper($names[$i] ?? '');
+        $name = formatPersonName($names[$i] ?? '');
         $relation = forceDetailUpper($relations[$i] ?? '');
         $occupation = forceDetailUpper($occupations[$i] ?? '');
         if ($name === '' && $relation === '' && $occupation === '') {
@@ -1032,12 +1033,12 @@ function getEmployeesByPayType($payType, $excludeId = 0)
     $payType = normalizePayType($payType);
     $excludeId = (int) $excludeId;
     $rows = [];
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT id, employee_code, employee_name, department_id
          FROM employees
          WHERE status = 1 AND pay_type = ? AND id <> ?
          ORDER BY employee_name ASC"
-    );
+    ));
     $stmt->bind_param('si', $payType, $excludeId);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -1164,6 +1165,9 @@ function findEmployeeByCode($conn, $code, $excludeId = 0)
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
     $stmt->close();
+    if ($row && !unitScopeAllowsEmployee((int) $row['id'])) {
+        $row['employee_name'] = '';
+    }
     return $row ?: null;
 }
 
@@ -1179,7 +1183,7 @@ function getEmployeeById($employeeId)
         ensureMasterTables($conn);
     }
 
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT e.*, d.department_name,
                 ast.name AS assigned_state_name,
                 aloc.name AS assigned_location_name,
@@ -1193,7 +1197,7 @@ function getEmployeeById($employeeId)
          LEFT JOIN employee_categories ec ON ec.id = e.category_id
          WHERE e.id = ?
          LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $employeeId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -1282,36 +1286,36 @@ function countActiveEmployeesByDepartment($departmentId = 0)
 
     if ($departmentId > 0) {
         if ($seeAll) {
-            $stmt = $conn->prepare(
+            $stmt = $conn->prepare(unitScopeSql(
                 "SELECT COUNT(*) AS total FROM employees
                  WHERE department_id = ? AND status = 1
                    AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
-            );
+            ));
             $stmt->bind_param('i', $departmentId);
         } else {
-            $stmt = $conn->prepare(
+            $stmt = $conn->prepare(unitScopeSql(
                 "SELECT COUNT(*) AS total FROM employees
                  WHERE department_id = ? AND company_id = ? AND status = 1
                    AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
-            );
+            ));
             $stmt->bind_param('ii', $departmentId, $cid);
         }
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
         $stmt->close();
     } elseif ($seeAll) {
-        $res = $conn->query(
+        $res = $conn->query(unitScopeSql(
             "SELECT COUNT(*) AS total FROM employees
              WHERE status = 1
                AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
-        );
+        ));
         $row = $res ? $res->fetch_assoc() : null;
     } else {
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             "SELECT COUNT(*) AS total FROM employees
              WHERE company_id = ? AND status = 1
                AND (date_of_exit IS NULL OR date_of_exit = '' OR date_of_exit = '0000-00-00' OR date_of_exit > CURDATE())"
-        );
+        ));
         $stmt->bind_param('i', $cid);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
@@ -1339,7 +1343,7 @@ function countExitEmployeesByDepartment($departmentId = 0)
 
     if ($departmentId > 0) {
         if ($seeAll) {
-            $stmt = $conn->prepare(
+            $stmt = $conn->prepare(unitScopeSql(
                 "SELECT COUNT(*) AS total FROM employees
                  WHERE department_id = ? AND (
                     status = 0
@@ -1348,10 +1352,10 @@ function countExitEmployeesByDepartment($departmentId = 0)
                         AND date_of_exit <= CURDATE()
                     )
                  )"
-            );
+            ));
             $stmt->bind_param('i', $departmentId);
         } else {
-            $stmt = $conn->prepare(
+            $stmt = $conn->prepare(unitScopeSql(
                 "SELECT COUNT(*) AS total FROM employees
                  WHERE department_id = ? AND company_id = ? AND (
                     status = 0
@@ -1360,24 +1364,24 @@ function countExitEmployeesByDepartment($departmentId = 0)
                         AND date_of_exit <= CURDATE()
                     )
                  )"
-            );
+            ));
             $stmt->bind_param('ii', $departmentId, $cid);
         }
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
         $stmt->close();
     } elseif ($seeAll) {
-        $res = $conn->query(
+        $res = $conn->query(unitScopeSql(
             "SELECT COUNT(*) AS total FROM employees
              WHERE status = 0
                 OR (
                     date_of_exit IS NOT NULL AND date_of_exit != '' AND date_of_exit != '0000-00-00'
                     AND date_of_exit <= CURDATE()
                 )"
-        );
+        ));
         $row = $res ? $res->fetch_assoc() : null;
     } else {
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             "SELECT COUNT(*) AS total FROM employees
              WHERE company_id = ? AND (
                 status = 0
@@ -1386,7 +1390,7 @@ function countExitEmployeesByDepartment($departmentId = 0)
                     AND date_of_exit <= CURDATE()
                 )
              )"
-        );
+        ));
         $stmt->bind_param('i', $cid);
         $stmt->execute();
         $row = $stmt->get_result()->fetch_assoc();
@@ -1471,7 +1475,7 @@ function getReportingEmployees($excludeId = 0)
     $sql .= " ORDER BY e.employee_code ASC, e.employee_name ASC";
 
     $rows = [];
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($row = $res->fetch_assoc()) {
             $rows[] = $row;
@@ -1649,7 +1653,8 @@ function findReportingEmployeeId($employees, $reportingHead)
     foreach ($employees as $emp) {
         $label = reportingPersonLabel($emp);
         $codeName = trim(($emp['employee_code'] ?? '') . ' — ' . ($emp['employee_name'] ?? ''));
-        if ($reportingHead === $label || $reportingHead === $codeName || $reportingHead === ($emp['employee_name'] ?? '')) {
+        if (strcasecmp($reportingHead, $label) === 0 || strcasecmp($reportingHead, $codeName) === 0
+            || strcasecmp($reportingHead, (string) ($emp['employee_name'] ?? '')) === 0) {
             return (int) $emp['id'];
         }
         if ($emp['employee_code'] !== '' && strpos($reportingHead, $emp['employee_code']) === 0) {
@@ -2146,7 +2151,7 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
     $officeMobile = employeeImportGet($row, ['office_mobile']);
     $deskNo = employeeImportGet($row, ['desk_no', 'emp_desk_no']);
     $canteen = employeeImportYesNo(employeeImportGet($row, ['canteen_use']), 'No');
-    $emgName = employeeImportGet($row, ['emergency_contact_name', 'emergency_name']);
+    $emgName = formatPersonName(employeeImportGet($row, ['emergency_contact_name', 'emergency_name']));
     $emgRel = employeeImportGet($row, ['emergency_contact_relation', 'emergency_relation']);
     $pfStart = parseDateInput(employeeImportGet($row, ['pf_start_date'])) ?: '';
     $pfContrib = employeeImportGet($row, ['pf_employee_contribution']);
@@ -2179,12 +2184,20 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
         $status = 0;
     }
 
-    $unitBranchId = employeeImportEnsureCompanyMaster(
-        $conn,
-        'unit_branches',
-        employeeImportGet($row, ['unit_branchies', 'unit_branch', 'unit', 'branch']),
-        $companyId
-    );
+    $unitScope = unitScopeCurrent();
+    if ($unitScope !== null) {
+        $unitBranchId = (int) $unitScope['unit_id'];
+        if ($unitScope['company_id'] > 0) {
+            $companyId = (int) $unitScope['company_id'];
+        }
+    } else {
+        $unitBranchId = employeeImportEnsureCompanyMaster(
+            $conn,
+            'unit_branches',
+            employeeImportGet($row, ['unit_branchies', 'unit_branch', 'unit', 'branch']),
+            $companyId
+        );
+    }
     $categoryId = employeeImportEnsureCompanyMaster(
         $conn,
         'employee_categories',
@@ -2195,7 +2208,7 @@ function employeeImportApplyExtras($conn, $employeeId, array $row, $departmentId
     $contractorCode = strtoupper(employeeImportGet($row, ['main_contractor_code', 'contractor_main']));
     $mainContractorId = 0;
     if ($contractorCode !== '') {
-        $cst = $conn->prepare("SELECT id FROM employees WHERE status = 1 AND UPPER(TRIM(employee_code)) = ? LIMIT 1");
+        $cst = $conn->prepare(unitScopeSql("SELECT id FROM employees WHERE status = 1 AND UPPER(TRIM(employee_code)) = ? LIMIT 1"));
         if ($cst) {
             $cst->bind_param('s', $contractorCode);
             $cst->execute();
@@ -2592,6 +2605,9 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
     require_once __DIR__ . '/date_helper.php';
 
     ensureEmployeesTable($conn);
+    if (unitScopeActive() && unitScopeUnitId() <= 0) {
+        throw new RuntimeException('No unit is assigned to your employee record. Contact Admin.');
+    }
     if (!function_exists('ensureMasterTables')) {
         require_once __DIR__ . '/master_helper.php';
     }
@@ -2633,7 +2649,7 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
     foreach ($rows as $row) {
         $lineNo++;
         $row = employeeImportCanonRow($row);
-        $name = employeeImportGet($row, ['employee_name', 'name']);
+        $name = formatPersonName(employeeImportGet($row, ['employee_name', 'name']));
         if ($name === '') {
             // empty row
             if (count(array_filter($row, static function ($v) {
@@ -2721,7 +2737,7 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
             ? null
             : (string) (float) str_replace(',', '', $salaryRaw);
 
-        $father = employeeImportGet($row, ['father_husband_name', 'father_name', 'husband_name']);
+        $father = formatPersonName(employeeImportGet($row, ['father_husband_name', 'father_name', 'husband_name']));
         $designation = employeeImportGet($row, ['designation']);
         if ($designation !== '' && employeeImportEnsureDesignation($conn, $designation, (int) $companyId)) {
             $createdDesignations[mb_strtolower($designation)] = $designation;
@@ -2746,7 +2762,7 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
         }
         $ifsc = employeeImportGet($row, ['ifsc_code', 'ifsc']);
         $bankBranch = employeeImportGet($row, ['bank_branch_address', 'bank_branch']);
-        $reporting = employeeImportGet($row, ['reporting_head', 'reporting_person']);
+        $reporting = formatReportingHead(employeeImportGet($row, ['reporting_head', 'reporting_person']));
         $weekOffDay = employeeImportGet($row, ['week_off_day']);
         if ($weekOffDay === '') {
             $weekOffDay = null;
@@ -2803,6 +2819,9 @@ function employeeImportFile($conn, $filePath, $originalName, $defaultDeptId = 0,
             $newId = (int) $conn->insert_id;
             if ($newId > 0) {
                 $conn->query("UPDATE employees SET import_source = 'excel' WHERE id = " . $newId);
+                if (unitScopeUnitId() > 0) {
+                    $conn->query('UPDATE employees SET unit_branch_id = ' . unitScopeUnitId() . ' WHERE id = ' . $newId);
+                }
                 employeeImportApplyExtras($conn, $newId, $row, $departmentId, $companyId);
             }
             $success++;
@@ -2845,10 +2864,10 @@ function employeeIssueAppointmentLetter($employeeId, $conn = null)
         return ['ok' => false, 'error' => 'Invalid employee'];
     }
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT id, employee_name, appointment_letter_no, appointment_letter_date
          FROM employees WHERE id = ? LIMIT 1'
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();

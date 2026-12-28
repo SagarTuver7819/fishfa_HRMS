@@ -1,10 +1,12 @@
 <?php
+require_once __DIR__ . '/text_case.php';
 /**
  * Canteen meal booking (QR) — employees book Breakfast / Lunch / Dinner for the next day.
  * Booking for a date closes on the previous day at CANTEEN_CUTOFF_TIME (default 21:00).
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 
 function canteenMeals()
@@ -146,14 +148,14 @@ function canteenDepartments($conn, $canteenOnly = false)
 {
     $rows = [];
     $extra = $canteenOnly ? " AND e.canteen_use = 'Yes'" : '';
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT d.id, d.department_name, COUNT(e.id) AS emp_count
          FROM departments d
          INNER JOIN employees e ON e.department_id = d.id AND e.status = 1{$extra}
          WHERE d.status = 1
          GROUP BY d.id, d.department_name
          ORDER BY d.sort_order ASC, d.department_name ASC"
-    );
+    ));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;
@@ -166,12 +168,12 @@ function canteenDepartmentEmployees($conn, $deptId, $canteenOnly = false)
 {
     $rows = [];
     $extra = $canteenOnly ? " AND canteen_use = 'Yes'" : '';
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT id, employee_code, employee_name, designation
          FROM employees
          WHERE status = 1 AND department_id = ?{$extra}
          ORDER BY employee_name ASC"
-    );
+    ));
     $st->bind_param('i', $deptId);
     $st->execute();
     $res = $st->get_result();
@@ -184,10 +186,10 @@ function canteenDepartmentEmployees($conn, $deptId, $canteenOnly = false)
 
 function canteenActiveEmployee($conn, $empId)
 {
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT id, employee_code, employee_name, department_id, canteen_use
          FROM employees WHERE id = ? AND status = 1 LIMIT 1"
-    );
+    ));
     $st->bind_param('i', $empId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();
@@ -199,10 +201,10 @@ function canteenActiveEmployee($conn, $empId)
 function canteenOrdersMap($conn, $mealDate, $deptId)
 {
     $map = [];
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT employee_id, breakfast, lunch, dinner, updated_at
          FROM canteen_meal_orders WHERE meal_date = ? AND department_id = ?"
-    );
+    ));
     $st->bind_param('si', $mealDate, $deptId);
     $st->execute();
     $res = $st->get_result();
@@ -280,7 +282,7 @@ function canteenOrdersForDate($conn, $mealDate, $deptId = 0, $allowedDeptIds = n
     $sql .= ' ORDER BY d.sort_order ASC, d.department_name ASC, e.employee_name ASC';
 
     $rows = [];
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();
@@ -368,7 +370,7 @@ function canteenSaveGuestOrder($conn, $mealDate, $type, $deptId, array $host, $c
     $hostCode = (string) $host['employee_code'];
     $count = max(1, (int) $count);
     $nameText = implode("\n", array_map(static function ($n) {
-        return mb_substr(trim((string) $n), 0, 80);
+        return mb_substr(formatPersonName($n), 0, 80);
     }, $names));
     $remarks = mb_substr(trim((string) $remarks), 0, 255);
     $ip = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
@@ -425,7 +427,7 @@ function canteenGuestOrdersForDate($conn, $mealDate, $deptId = 0, $allowedDeptId
     $sql .= ' ORDER BY d.sort_order ASC, d.department_name ASC, g.booking_type ASC, g.id ASC';
 
     $rows = [];
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();

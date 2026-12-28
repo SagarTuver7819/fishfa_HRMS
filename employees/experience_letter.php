@@ -42,7 +42,7 @@ $h = static function ($s) {
     return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 };
 
-$fullName = strtoupper(trim((string) ($emp['employee_name'] ?? '')));
+$fullName = formatPersonName($emp['employee_name'] ?? '');
 $empCode = trim((string) ($emp['employee_code'] ?? ''));
 $position = trim((string) ($emp['designation'] ?? ''));
 if ($position === '') {

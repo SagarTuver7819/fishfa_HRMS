@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
 require_once __DIR__ . '/../includes/payroll_helper.php';
@@ -23,7 +24,7 @@ ensurePayrollTables();
 $conn = getDBConnection();
 ensureEmployeesTable($conn);
 
-$stmt = $conn->prepare(
+$stmt = $conn->prepare(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, e.pay_type, e.decided_salary, e.pf_deduction,
             (SELECT COUNT(*) FROM employee_salary_details d WHERE d.employee_id = e.id) AS structure_lines,
             (SELECT COALESCE(SUM(d.amount), 0) FROM employee_salary_details d
@@ -33,7 +34,7 @@ $stmt = $conn->prepare(
      FROM employees e
      WHERE e.status = 1 AND e.department_id = ? AND e.pay_type IN ('Salary','Jobwork')
      ORDER BY e.pay_type ASC, e.employee_name ASC"
-);
+));
 $stmt->bind_param('i', $deptId);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -55,9 +56,12 @@ require_once __DIR__ . '/../includes/header.php';
         <a href="<?php echo app_url('department.php?id=' . $deptId); ?>" class="back-link">
             <i class="fa-solid fa-arrow-left"></i> Back to Modules
         </a>
+        <?php $canEditStructure = unitScopeCanWrite('payroll', 'edit'); ?>
+        <?php if ($canEditStructure): ?>
         <a href="<?php echo app_url('payroll/structure_edit.php?department_id=' . $deptId); ?>" class="btn-primary">
             <i class="fa-solid fa-plus"></i> Add Salary Structure
         </a>
+        <?php endif; ?>
     </div>
 
     <div class="form-page-card">
@@ -127,10 +131,12 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         </td>
                         <td>
+                            <?php if ($canEditStructure): ?>
                             <a class="action-btn edit" title="Set / Edit Structure"
                                href="<?php echo app_url('payroll/structure_edit.php?department_id=' . $deptId . '&employee_id=' . (int) $r['id']); ?>">
                                 <i class="fa-solid fa-pen"></i>
                             </a>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

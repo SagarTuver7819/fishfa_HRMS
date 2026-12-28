@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -43,12 +44,12 @@ if ($deptId > 0) {
 $sql .= " ORDER BY d.department_name ASC, e.employee_code ASC";
 
 if ($types !== '') {
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare(unitScopeSql($sql));
     $stmt->bind_param($types, ...$params);
     $stmt->execute();
     $result = $stmt->get_result();
 } else {
-    $result = $conn->query($sql);
+    $result = $conn->query(unitScopeSql($sql));
     $stmt = null;
 }
 

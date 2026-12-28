@@ -71,6 +71,9 @@ foreach ($cells as $employeeId => $dates) {
     if ($employeeId <= 0 || !is_array($dates)) {
         continue;
     }
+    if (!unitScopeAllowsEmployee($employeeId)) {
+        continue;
+    }
     foreach ($dates as $date => $cell) {
         if (!is_array($cell)) {
             continue;

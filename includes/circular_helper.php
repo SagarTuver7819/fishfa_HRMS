@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/unit_scope.php';
 /**
  * Company Circulars — HR/Admin PDF uploads, department targeting, bell notifications
  */
@@ -627,7 +628,7 @@ function fetchUnreadCircularNotifications($userId, $limit = 12)
     if ($urow && strtolower((string) ($urow['role'] ?? '')) === 'employee') {
         $empId = (int) ($urow['employee_id'] ?? 0);
         if ($empId > 0) {
-            $est = $conn->prepare('SELECT department_id FROM employees WHERE id = ? LIMIT 1');
+            $est = $conn->prepare(unitScopeSql('SELECT department_id FROM employees WHERE id = ? LIMIT 1'));
             $est->bind_param('i', $empId);
             $est->execute();
             $erow = $est->get_result()->fetch_assoc();
@@ -722,7 +723,7 @@ function circularAppliesToEmployee($circularRow, $employeeId)
         $deptIds = $cid > 0 ? getCircularDepartmentIds($cid) : [];
     }
     $conn = getDBConnection();
-    $st = $conn->prepare('SELECT department_id FROM employees WHERE id = ? LIMIT 1');
+    $st = $conn->prepare(unitScopeSql('SELECT department_id FROM employees WHERE id = ? LIMIT 1'));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $erow = $st->get_result()->fetch_assoc();

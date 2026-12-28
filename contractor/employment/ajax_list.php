@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../_bootstrap.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $draw = (int) ($_POST['draw'] ?? 1);
@@ -41,17 +42,17 @@ $from = 'FROM contractor_employment em
          INNER JOIN employees e ON e.id = em.employee_id AND e.pay_type = \'Jobwork\'
          LEFT JOIN departments d ON d.id = em.department_id';
 
-$total = (int) $conn->query('SELECT COUNT(*) AS c FROM contractor_employment em WHERE em.status = 1')->fetch_assoc()['c'];
+$total = (int) $conn->query(unitScopeSql('SELECT COUNT(*) AS c FROM contractor_employment em WHERE em.status = 1'))->fetch_assoc()['c'];
 
 $countSql = "SELECT COUNT(*) AS c {$from} WHERE {$where}";
 if ($params) {
-    $st = $conn->prepare($countSql);
+    $st = $conn->prepare(unitScopeSql($countSql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $filtered = (int) $st->get_result()->fetch_assoc()['c'];
     $st->close();
 } else {
-    $filtered = (int) $conn->query($countSql)->fetch_assoc()['c'];
+    $filtered = (int) $conn->query(unitScopeSql($countSql))->fetch_assoc()['c'];
 }
 
 $sql = "SELECT em.id, e.employee_code, e.employee_name, em.designation_type, em.designation,
@@ -61,7 +62,7 @@ $types2 = $types . 'ii';
 $params2 = $params;
 $params2[] = $start;
 $params2[] = $length;
-$st = $conn->prepare($sql);
+$st = $conn->prepare(unitScopeSql($sql));
 $st->bind_param($types2, ...$params2);
 $st->execute();
 $res = $st->get_result();

@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -58,18 +59,18 @@ $leaveUsedMap = []; // code => used
 $leaveApprovedMap = []; // code => approved days this year
 if ($empId > 0) {
     $conn = getDBConnection();
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT
             SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_c
          FROM leave_requests WHERE employee_id = ?"
-    );
+    ));
     $st->bind_param('i', $empId);
     $st->execute();
     $lr = $st->get_result()->fetch_assoc();
     $st->close();
     $pendingLeave = (int) ($lr['pending_c'] ?? 0);
 
-    $stAp = $conn->prepare(
+    $stAp = $conn->prepare(unitScopeSql(
         "SELECT UPPER(TRIM(lt.code)) AS code, COALESCE(SUM(lr.days), 0) AS days_c
          FROM leave_requests lr
          INNER JOIN leave_types lt ON lt.id = lr.leave_type_id
@@ -77,7 +78,7 @@ if ($empId > 0) {
            AND lr.status = 'Approved'
            AND YEAR(lr.from_date) = ?
          GROUP BY UPPER(TRIM(lt.code))"
-    );
+    ));
     $stAp->bind_param('ii', $empId, $leaveBalYear);
     $stAp->execute();
     $apRes = $stAp->get_result();
@@ -252,25 +253,25 @@ $todayStatus = '';
 if ($empId > 0) {
     $connAtt = getDBConnection();
     ensureAttendanceTables($connAtt);
-    $stAtt = $connAtt->prepare(
+    $stAtt = $connAtt->prepare(unitScopeSql(
         'SELECT day_status, punch_in, punch_out
          FROM attendance_day_status
          WHERE employee_id = ? AND attendance_date = ?
          LIMIT 1'
-    );
+    ));
     $stAtt->bind_param('is', $empId, $todayDate);
     $stAtt->execute();
     $dayRow = $stAtt->get_result()->fetch_assoc();
     $stAtt->close();
     if (!$dayRow) {
         // Fallback: first IN / last OUT from punches
-        $stP = $connAtt->prepare(
+        $stP = $connAtt->prepare(unitScopeSql(
             "SELECT
                 MIN(CASE WHEN punch_type = 'in' THEN punch_time END) AS pin,
                 MAX(CASE WHEN punch_type = 'out' THEN punch_time END) AS pout
              FROM attendance_punches
              WHERE employee_id = ? AND attendance_date = ?"
-        );
+        ));
         $stP->bind_param('is', $empId, $todayDate);
         $stP->execute();
         $pRow = $stP->get_result()->fetch_assoc();
@@ -349,7 +350,7 @@ $todayYmd = date('Y-m-d');
 
 // Work anniversaries: Join Date → show from 30 days before next anniversary through the day
 // Example: join 2025-09-25 → show 2026-08-26 … 2026-09-25 (1st year), then each year after
-$stAnn = $connPeople->query(
+$stAnn = $connPeople->query(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, e.date_of_joining, e.designation, e.photo_file,
             d.department_name,
             t.next_on,
@@ -384,7 +385,7 @@ $stAnn = $connPeople->query(
        AND t.next_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
        AND TIMESTAMPDIFF(YEAR, e.date_of_joining, t.next_on) >= 1
      ORDER BY t.next_on ASC, e.employee_name ASC"
-);
+));
 $annCandidates = [];
 if ($stAnn) {
     while ($row = $stAnn->fetch_assoc()) {
@@ -397,7 +398,7 @@ $workAnniversariesTotal = count($annCandidates);
 $workAnniversaries = array_slice($annCandidates, 0, $expand === 'anniv' ? 50 : $panelLimit);
 
 // Upcoming birthdays (next 45 days, include today)
-$stBday = $connPeople->query(
+$stBday = $connPeople->query(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, e.date_of_birth, e.designation, e.photo_file,
             d.department_name,
             DATE_FORMAT(e.date_of_birth, '%m-%d') AS md
@@ -409,7 +410,7 @@ $stBday = $connPeople->query(
        AND e.date_of_birth != '0000-00-00'
      ORDER BY e.employee_name ASC
      LIMIT 500"
-);
+));
 $bdayCandidates = [];
 $cutoff = new DateTime('today');
 $bdayLimitDt = (clone $cutoff)->modify('+45 days');
@@ -447,7 +448,7 @@ $monthEnd = date('Y-m-t');
 $monthLabel = date('M Y');
 $monthlyJoinEmployees = [];
 $monthlyLeftEmployees = [];
-$stJoin = $connPeople->prepare(
+$stJoin = $connPeople->prepare(unitScopeSql(
     "SELECT e.employee_code, e.employee_name, d.department_name, e.date_of_joining
      FROM employees e
      LEFT JOIN departments d ON d.id = e.department_id
@@ -458,7 +459,7 @@ $stJoin = $connPeople->prepare(
        AND e.date_of_joining BETWEEN ? AND ?
      ORDER BY e.date_of_joining ASC, e.employee_name ASC
      LIMIT 60"
-);
+));
 if ($stJoin) {
     $stJoin->bind_param('ss', $monthStart, $monthEnd);
     $stJoin->execute();
@@ -468,7 +469,7 @@ if ($stJoin) {
     }
     $stJoin->close();
 }
-$stLeft = $connPeople->prepare(
+$stLeft = $connPeople->prepare(unitScopeSql(
     "SELECT e.employee_code, e.employee_name, d.department_name, e.date_of_exit
      FROM employees e
      LEFT JOIN departments d ON d.id = e.department_id
@@ -478,7 +479,7 @@ $stLeft = $connPeople->prepare(
        AND e.date_of_exit BETWEEN ? AND ?
      ORDER BY e.date_of_exit ASC, e.employee_name ASC
      LIMIT 60"
-);
+));
 if ($stLeft) {
     $stLeft->bind_param('ss', $monthStart, $monthEnd);
     $stLeft->execute();

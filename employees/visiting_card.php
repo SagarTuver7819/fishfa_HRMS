@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -36,7 +37,7 @@ if ($deptId > 0) {
     $eqSql .= ' AND department_id = ' . (int) $deptId;
 }
 $eqSql .= ' ORDER BY employee_code ASC';
-$eq = $conn->query($eqSql);
+$eq = $conn->query(unitScopeSql($eqSql));
 if ($eq) {
     while ($r = $eq->fetch_assoc()) {
         $employees[] = $r;

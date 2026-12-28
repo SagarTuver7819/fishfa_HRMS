@@ -413,18 +413,21 @@ $tabUrl = function ($t) use ($baseQs, $year, $month) {
             </div>
             <?php if ($showPortalLogin): ?>
             <div class="emp-stat-item emp-stat-login">
-                <div class="emp-stat-icon" style="background:#eff6ff;color:#1d4ed8;"><i class="fa-solid fa-right-to-bracket"></i></div>
-                <div>
-                    <span>Employee Login ID</span>
-                    <?php if (!empty($portalLogin['username'])): ?>
-                        <strong><code class="emp-login-id"><?php echo htmlspecialchars((string) $portalLogin['username']); ?></code></strong>
-                        <div class="emp-login-pass-row">
-                            <span>Password</span>
-                            <code class="assign-pass-show"><?php echo htmlspecialchars((string) ($portalLogin['password'] ?? '')); ?></code>
-                        </div>
-                        <?php if (!empty($portalLogin['role_name'])): ?>
-                            <div class="emp-login-role-hint"><?php echo htmlspecialchars((string) $portalLogin['role_name']); ?></div>
+                <div class="emp-stat-icon"><i class="fa-solid fa-right-to-bracket"></i></div>
+                <div class="emp-login-body">
+                    <div class="emp-login-head">
+                        <span>Employee Login ID</span>
+                        <?php if (!empty($portalLogin['username']) && !empty($portalLogin['role_name'])): ?>
+                            <em class="emp-login-role-hint"><?php echo htmlspecialchars((string) $portalLogin['role_name']); ?></em>
                         <?php endif; ?>
+                    </div>
+                    <?php if (!empty($portalLogin['username'])): ?>
+                        <div class="emp-login-creds">
+                            <small>ID</small>
+                            <code class="emp-login-val is-id"><?php echo htmlspecialchars((string) $portalLogin['username']); ?></code>
+                            <small>Password</small>
+                            <code class="emp-login-val is-pass"><?php echo htmlspecialchars((string) ($portalLogin['password'] ?? '')); ?></code>
+                        </div>
                     <?php else: ?>
                         <strong class="text-muted">No login yet</strong>
                         <div style="margin-top:6px;">
@@ -689,9 +692,11 @@ $tabUrl = function ($t) use ($baseQs, $year, $month) {
                     <h3 style="margin:0;">Leave History — <?php echo $year; ?></h3>
                     <p style="margin:4px 0 0;">All leave requests for this employee</p>
                 </div>
+                <?php if (unitScopeCanWrite('leave', 'add')): ?>
                 <a class="btn-primary" href="<?php echo app_url('leave/apply.php?department_id=' . $deptId . '&employee_id=' . $id); ?>">
                     <i class="fa-solid fa-plus"></i> Apply Leave
                 </a>
+                <?php endif; ?>
             </div>
             <div class="table-wrap">
                 <table class="data-table">
@@ -870,9 +875,9 @@ $tabUrl = function ($t) use ($baseQs, $year, $month) {
                 <dl class="info-list">
                     <div class="info-row is-highlight">
                         <dt>Employee Full Name</dt>
-                        <dd><?php echo showVal($emp['employee_name']); ?></dd>
+                        <dd class="person-name"><?php echo showVal($emp['employee_name']); ?></dd>
                     </div>
-                    <div class="info-row"><dt>Father / Husband Name</dt><dd><?php echo showVal($emp['father_husband_name']); ?></dd></div>
+                    <div class="info-row"><dt>Father / Husband Name</dt><dd class="person-name"><?php echo showVal($emp['father_husband_name']); ?></dd></div>
                     <div class="info-row"><dt>Date of Birth</dt><dd><?php echo showVal(formatDateDisplay($emp['date_of_birth'])); ?></dd></div>
                     <div class="info-row"><dt>Gender</dt><dd><?php echo showVal($emp['gender'] ?? ''); ?></dd></div>
                     <div class="info-row"><dt>Blood Group</dt><dd><?php echo showVal($emp['blood_group'] ?? ''); ?></dd></div>
@@ -893,7 +898,7 @@ $tabUrl = function ($t) use ($baseQs, $year, $month) {
                 <dl class="info-list">
                     <div class="info-row"><dt>Mobile Number</dt><dd><?php echo showVal($emp['mobile_number']); ?></dd></div>
                     <div class="info-row"><dt>Emergency Mobile</dt><dd><?php echo showVal($emp['emergency_mobile']); ?></dd></div>
-                    <div class="info-row"><dt>Emergency Contact Name</dt><dd><?php echo showVal($emp['emergency_contact_name'] ?? ''); ?></dd></div>
+                    <div class="info-row"><dt>Emergency Contact Name</dt><dd class="person-name"><?php echo showVal($emp['emergency_contact_name'] ?? ''); ?></dd></div>
                     <div class="info-row"><dt>Emergency Contact Relation</dt><dd><?php echo showVal($emp['emergency_contact_relation'] ?? ''); ?></dd></div>
                     <div class="info-row"><dt>Office Mail ID</dt><dd class="is-email"><?php echo showVal($emp['office_email'] ?? ''); ?></dd></div>
                     <div class="info-row"><dt>Office Mobile</dt><dd><?php echo showVal($emp['office_mobile'] ?? ''); ?></dd></div>
@@ -1015,13 +1020,13 @@ $tabUrl = function ($t) use ($baseQs, $year, $month) {
                         echo ($pec !== null && $pec !== '') ? ('₹ ' . number_format((float) $pec, 2)) : '-';
                     ?></dd></div>
                     <div class="info-row"><dt>UAN Number</dt><dd><?php echo showVal($emp['uan_number']); ?></dd></div>
-                    <div class="info-row"><dt>Reporting Head</dt><dd><?php echo showVal($emp['reporting_head']); ?></dd></div>
+                    <div class="info-row"><dt>Reporting Head</dt><dd class="person-name"><?php echo showVal($emp['reporting_head']); ?></dd></div>
                     <div class="info-row"><dt>Decided Salary</dt><dd><?php echo $salaryShow; ?></dd></div>
                 </dl>
                 <?php else: ?>
                 <div class="view-subhead">Other</div>
                 <dl class="info-list">
-                    <div class="info-row"><dt>Reporting Head</dt><dd><?php echo showVal($emp['reporting_head']); ?></dd></div>
+                    <div class="info-row"><dt>Reporting Head</dt><dd class="person-name"><?php echo showVal($emp['reporting_head']); ?></dd></div>
                     <div class="info-row"><dt>UAN Number</dt><dd><?php echo showVal($emp['uan_number']); ?></dd></div>
                 </dl>
                 <?php endif; ?>

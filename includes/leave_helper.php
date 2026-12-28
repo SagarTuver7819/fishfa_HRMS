@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/employee_helper.php';
 require_once __DIR__ . '/master_helper.php';
 require_once __DIR__ . '/attendance_helper.php';
@@ -248,14 +249,14 @@ function leaveSumApprovedDays($conn, $employeeId, $leaveTypeId, $year)
     if ($employeeId <= 0 || $leaveTypeId <= 0 || $year <= 0) {
         return 0.0;
     }
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT COALESCE(SUM(days), 0) AS days_c
          FROM leave_requests
          WHERE employee_id = ?
            AND leave_type_id = ?
            AND status = 'Approved'
            AND YEAR(from_date) = ?"
-    );
+    ));
     $stmt->bind_param('iii', $employeeId, $leaveTypeId, $year);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -316,7 +317,7 @@ function leaveSumFlexPlHalfDays($conn, $employeeId, $year, $excludeMonth = 0)
     if ($excludeMonth >= 1 && $excludeMonth <= 12) {
         $sql .= ' AND MONTH(attendance_date) <> ' . $excludeMonth;
     }
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     $st->bind_param('iss', $employeeId, $from, $to);
     $st->execute();
     $d = (float) ($st->get_result()->fetch_assoc()['d'] ?? 0);
@@ -363,7 +364,7 @@ function leaveSumPendingDays($conn, $employeeId, $leaveTypeId, $year, $excludeId
     if ($excludeId > 0) {
         $sql .= ' AND id <> ' . $excludeId;
     }
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare(unitScopeSql($sql));
     $stmt->bind_param('ii', $employeeId, $leaveTypeId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -479,10 +480,10 @@ function leaveEnsureBalanceRow($conn, $employeeId, $leaveTypeId, $year, $opening
     $employeeId = (int) $employeeId;
     $leaveTypeId = (int) $leaveTypeId;
     $year = (int) $year;
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         'SELECT id FROM employee_leave_balances
          WHERE employee_id = ? AND leave_type_id = ? AND year_no = ? LIMIT 1'
-    );
+    ));
     $stmt->bind_param('iii', $employeeId, $leaveTypeId, $year);
     $stmt->execute();
     $existing = $stmt->get_result()->fetch_assoc();
@@ -559,7 +560,7 @@ function leaveSumApprovedDaysInMonth($conn, $employeeId, $leaveTypeId, $year, $m
     if ($employeeId <= 0 || $leaveTypeId <= 0 || $year <= 0 || $month < 1 || $month > 12) {
         return 0.0;
     }
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT COALESCE(SUM(days), 0) AS days_c
          FROM leave_requests
          WHERE employee_id = ?
@@ -567,7 +568,7 @@ function leaveSumApprovedDaysInMonth($conn, $employeeId, $leaveTypeId, $year, $m
            AND status = 'Approved'
            AND YEAR(from_date) = ?
            AND MONTH(from_date) = ?"
-    );
+    ));
     $stmt->bind_param('iiii', $employeeId, $leaveTypeId, $year, $month);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -595,7 +596,7 @@ function leaveSumPendingDaysInMonth($conn, $employeeId, $leaveTypeId, $year, $mo
     if ($excludeId > 0) {
         $sql .= ' AND id <> ' . $excludeId;
     }
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare(unitScopeSql($sql));
     $stmt->bind_param('iiii', $employeeId, $leaveTypeId, $year, $month);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -647,10 +648,10 @@ function leaveRefreshMonthlyAccrual($conn, $employeeId, $leaveTypeId, $year, $as
         $usedMonth = null;
     }
 
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         'SELECT id, credited_days, used_days FROM employee_leave_balances
          WHERE employee_id = ? AND leave_type_id = ? AND year_no = ? LIMIT 1'
-    );
+    ));
     $stmt->bind_param('iii', $employeeId, $leaveTypeId, $year);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -735,7 +736,7 @@ function leaveAllocateYearlyBalances($year, $departmentId = 0, $overwriteUnused 
     if ($departmentId > 0) {
         $sql .= ' AND department_id = ' . $departmentId;
     }
-    $empRes = $conn->query($sql);
+    $empRes = $conn->query(unitScopeSql($sql));
     $created = 0;
     $updated = 0;
     while ($emp = $empRes->fetch_assoc()) {
@@ -751,11 +752,11 @@ function leaveAllocateYearlyBalances($year, $departmentId = 0, $overwriteUnused 
             }
             $isMonthly = leaveTypeIsMonthlyAccrual($lt);
             $days = $isMonthly ? 0.0 : (float) ($lt['days_allowed'] ?? 0);
-            $stmt = $conn->prepare(
+            $stmt = $conn->prepare(unitScopeSql(
                 'SELECT id, used_days, opening_days, credited_days, adjusted_days
                  FROM employee_leave_balances
                  WHERE employee_id = ? AND leave_type_id = ? AND year_no = ? LIMIT 1'
-            );
+            ));
             $stmt->bind_param('iii', $empId, $ltId, $year);
             $stmt->execute();
             $row = $stmt->get_result()->fetch_assoc();
@@ -813,13 +814,13 @@ function getEmployeeLeaveBalances($employeeId, $year, $conn = null)
     }
 
     $rows = [];
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT b.*, lt.code, lt.leave_type, lt.is_paid, lt.days_allowed
          FROM employee_leave_balances b
          INNER JOIN leave_types lt ON lt.id = b.leave_type_id
          WHERE b.employee_id = ? AND b.year_no = ? AND lt.status = 1
          ORDER BY lt.leave_type ASC"
-    );
+    ));
     $stmt->bind_param('ii', $employeeId, $year);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -885,10 +886,10 @@ function getDepartmentLeaveBalanceRows($departmentId, $year, $conn = null)
     $sql .= ' ORDER BY e.employee_name ASC, lt.leave_type ASC';
 
     if ($departmentId > 0) {
-        $stmt = $conn->prepare($sql);
+        $stmt = $conn->prepare(unitScopeSql($sql));
         $stmt->bind_param('ii', $year, $departmentId);
     } else {
-        $stmt = $conn->prepare($sql);
+        $stmt = $conn->prepare(unitScopeSql($sql));
         $stmt->bind_param('i', $year);
     }
     $stmt->execute();
@@ -969,14 +970,14 @@ function leaveHasOverlap($conn, $employeeId, $fromDate, $toDate, $excludeId = 0)
 {
     $employeeId = (int) $employeeId;
     $excludeId = (int) $excludeId;
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT id FROM leave_requests
          WHERE employee_id = ?
            AND status IN ('Pending','Approved')
            AND from_date <= ? AND to_date >= ?
            AND id <> ?
          LIMIT 1"
-    );
+    ));
     $stmt->bind_param('issi', $employeeId, $toDate, $fromDate, $excludeId);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -987,10 +988,10 @@ function leaveHasOverlap($conn, $employeeId, $fromDate, $toDate, $excludeId = 0)
 function leaveGetBalance($conn, $employeeId, $leaveTypeId, $year)
 {
     leaveEnsureBalanceRow($conn, $employeeId, $leaveTypeId, $year);
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         'SELECT * FROM employee_leave_balances
          WHERE employee_id = ? AND leave_type_id = ? AND year_no = ? LIMIT 1'
-    );
+    ));
     $stmt->bind_param('iii', $employeeId, $leaveTypeId, $year);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -1252,14 +1253,14 @@ function leaveSyncDiaryBuckets($conn, $employeeId, $fromDate, $toDate)
         $pl = 0.0;
         $sl = 0.0;
         $dl = 0.0;
-        $stmt = $conn->prepare(
+        $stmt = $conn->prepare(unitScopeSql(
             "SELECT lr.days, lr.from_date, lr.to_date, lt.code, lt.is_paid
              FROM leave_requests lr
              INNER JOIN leave_types lt ON lt.id = lr.leave_type_id
              WHERE lr.employee_id = ?
                AND lr.status = 'Approved'
                AND lr.from_date <= ? AND lr.to_date >= ?"
-        );
+        ));
         $stmt->bind_param('iss', $employeeId, $monthTo, $monthFrom);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -1281,11 +1282,11 @@ function leaveSyncDiaryBuckets($conn, $employeeId, $fromDate, $toDate)
         // LWP unpaid → none; DL (Duty Leave) → dl_days (paid); SL → sl; else PL bucket.
 
         $existing = null;
-        $st = $conn->prepare(
+        $st = $conn->prepare(unitScopeSql(
             'SELECT id, present_days, week_off_days, holiday_days, working_days,
                     overtime_hours, loan_amount, advance_amount, arrears_amount, remarks
              FROM salary_diary WHERE employee_id = ? AND month_no = ? AND year_no = ? LIMIT 1'
-        );
+        ));
         $st->bind_param('iii', $employeeId, $month, $year);
         $st->execute();
         $existing = $st->get_result()->fetch_assoc();
@@ -1348,13 +1349,13 @@ function leaveApproveRequest($conn, $requestId, $userId, $remarks = '')
     $requestId = (int) $requestId;
     $userId = (int) $userId;
 
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT lr.*, lt.code, lt.is_paid, lt.days_allowed, lt.max_concurrent_applicants,
                 lt.accrual_type, lt.monthly_carry_forward
          FROM leave_requests lr
          INNER JOIN leave_types lt ON lt.id = lr.leave_type_id
          WHERE lr.id = ? LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $requestId);
     $stmt->execute();
     $req = $stmt->get_result()->fetch_assoc();
@@ -1503,7 +1504,7 @@ function leaveRejectRequest($conn, $requestId, $userId, $remarks = '')
     ensureLeaveTables($conn);
     $requestId = (int) $requestId;
     $userId = (int) $userId;
-    $stmt = $conn->prepare('SELECT id, status FROM leave_requests WHERE id = ? LIMIT 1');
+    $stmt = $conn->prepare(unitScopeSql('SELECT id, status FROM leave_requests WHERE id = ? LIMIT 1'));
     $stmt->bind_param('i', $requestId);
     $stmt->execute();
     $req = $stmt->get_result()->fetch_assoc();
@@ -1530,12 +1531,12 @@ function leaveCancelApproved($conn, $requestId, $userId, $remarks = '')
     ensureLeaveTables($conn);
     $requestId = (int) $requestId;
     $userId = (int) $userId;
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT lr.*, lt.code, lt.is_paid, lt.accrual_type, lt.monthly_carry_forward
          FROM leave_requests lr
          INNER JOIN leave_types lt ON lt.id = lr.leave_type_id
          WHERE lr.id = ? LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $requestId);
     $stmt->execute();
     $req = $stmt->get_result()->fetch_assoc();
@@ -1632,7 +1633,7 @@ function getLeaveRequestById($id, $conn = null)
         ensureLeaveTables($conn);
     }
     $id = (int) $id;
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT lr.*, e.employee_code, e.employee_name, e.department_id,
                 d.department_name, lt.code, lt.leave_type, lt.is_paid
          FROM leave_requests lr
@@ -1640,7 +1641,7 @@ function getLeaveRequestById($id, $conn = null)
          LEFT JOIN departments d ON d.id = e.department_id
          INNER JOIN leave_types lt ON lt.id = lr.leave_type_id
          WHERE lr.id = ? LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -1710,12 +1711,12 @@ function fetchLeaveRequests($departmentId = 0, $status = '', $year = 0, $conn = 
     $sql .= ' ORDER BY lr.created_at DESC, lr.id DESC LIMIT 500';
 
     if ($params) {
-        $stmt = $conn->prepare($sql);
+        $stmt = $conn->prepare(unitScopeSql($sql));
         $stmt->bind_param($types, ...$params);
         $stmt->execute();
         $res = $stmt->get_result();
     } else {
-        $res = $conn->query($sql);
+        $res = $conn->query(unitScopeSql($sql));
     }
     $rows = [];
     while ($row = $res->fetch_assoc()) {
@@ -1745,7 +1746,7 @@ function leaveEmployeesForSelect($departmentId = 0, $conn = null)
     }
     $sql .= ' ORDER BY employee_name ASC';
     $rows = [];
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($row = $res->fetch_assoc()) {
             $rows[] = $row;
@@ -1769,7 +1770,7 @@ function leaveCreateStatusNotification($conn, $requestId, $eventType)
         return false;
     }
 
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT lr.id, lr.employee_id, lr.from_date, lr.to_date, lr.days, lr.leave_half,
                 lt.code, lt.leave_type AS leave_type_name,
                 e.employee_name
@@ -1778,7 +1779,7 @@ function leaveCreateStatusNotification($conn, $requestId, $eventType)
          INNER JOIN employees e ON e.id = lr.employee_id
          WHERE lr.id = ?
          LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $requestId);
     $stmt->execute();
     $req = $stmt->get_result()->fetch_assoc();
@@ -1920,7 +1921,7 @@ function leaveNotifyStaffOnApplied($conn, $requestId, $excludeUserId = 0)
         return false;
     }
 
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT lr.id, lr.employee_id, lr.from_date, lr.to_date, lr.days, lr.leave_half,
                 lt.code, lt.leave_type AS leave_type_name,
                 e.employee_code, e.employee_name, e.department_id,
@@ -1931,7 +1932,7 @@ function leaveNotifyStaffOnApplied($conn, $requestId, $excludeUserId = 0)
          LEFT JOIN departments d ON d.id = e.department_id
          WHERE lr.id = ?
          LIMIT 1"
-    );
+    ));
     $stmt->bind_param('i', $requestId);
     $stmt->execute();
     $req = $stmt->get_result()->fetch_assoc();
@@ -2015,7 +2016,7 @@ function fetchUnreadLeaveAppliedNotifications($userId, $limit = 6)
     $conn = getDBConnection();
     ensureLeaveTables($conn);
     $limit = max(1, min(20, (int) $limit));
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT n.id, n.leave_request_id, n.event_type, n.title, n.body, n.created_at,
                 DATE(n.created_at) AS notify_date,
                 e.employee_code, e.employee_name, e.department_id,
@@ -2032,7 +2033,7 @@ function fetchUnreadLeaveAppliedNotifications($userId, $limit = 6)
            AND n.event_type = 'Applied'
          ORDER BY n.created_at DESC, n.id DESC
          LIMIT {$limit}"
-    );
+    ));
     $st->bind_param('i', $userId);
     $st->execute();
     $res = $st->get_result();
@@ -2057,7 +2058,7 @@ function fetchUnreadLeaveNotifications($userId, $limit = 12)
     $conn = getDBConnection();
     ensureLeaveTables($conn);
     $limit = max(1, min(30, (int) $limit));
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT id, leave_request_id, event_type, title, body, created_at,
                 DATE(created_at) AS notify_date
          FROM leave_notifications
@@ -2065,7 +2066,7 @@ function fetchUnreadLeaveNotifications($userId, $limit = 12)
            AND read_at IS NULL
          ORDER BY created_at DESC, id DESC
          LIMIT {$limit}"
-    );
+    ));
     $st->bind_param('i', $userId);
     $st->execute();
     $res = $st->get_result();
@@ -2198,7 +2199,7 @@ function leaveEncashmentReport($year, $leaveTypeId = 0, $departmentId = 0, $conn
         $sql .= ' AND e.department_id = ' . $departmentId;
     }
     $sql .= ' ORDER BY d.department_name ASC, e.employee_code ASC, e.employee_name ASC';
-    $empRes = $conn->query($sql);
+    $empRes = $conn->query(unitScopeSql($sql));
     while ($emp = $empRes->fetch_assoc()) {
         $empId = (int) $emp['id'];
         leaveEnsureBalanceRow($conn, $empId, $leaveTypeId, $year);
@@ -2320,7 +2321,7 @@ function leaveDutyLeaveReport($year = 0, $month = 0, $departmentId = 0, $conn = 
               HAVING approved_days > 0 OR pending_days > 0
               ORDER BY d.department_name ASC, e.employee_code ASC';
 
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $approved = (float) ($r['approved_days'] ?? 0);
@@ -2351,7 +2352,7 @@ function leaveDutyLeaveReport($year = 0, $month = 0, $departmentId = 0, $conn = 
     $dsql .= " AND lr.status IN ('Approved','Pending','Cancelled','Rejected')
                ORDER BY lr.from_date DESC, lr.id DESC
                LIMIT 1000";
-    $dres = $conn->query($dsql);
+    $dres = $conn->query(unitScopeSql($dsql));
     if ($dres) {
         while ($r = $dres->fetch_assoc()) {
             $detail[] = $r;
@@ -2394,7 +2395,7 @@ function leaveSyncLwpUsedFromAttendance($conn, $employeeId, $month, $year, $mont
     // Count auto LWP days in attendance for the year
     $from = sprintf('%04d-01-01', $year);
     $to = sprintf('%04d-12-31', $year);
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT COALESCE(SUM(
             CASE
               WHEN day_status = 'Half Day' AND UPPER(COALESCE(remarks,'')) LIKE '%LWP%' THEN 0.5
@@ -2405,7 +2406,7 @@ function leaveSyncLwpUsedFromAttendance($conn, $employeeId, $month, $year, $mont
          ), 0) AS lwp_c
          FROM attendance_day_status
          WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-    );
+    ));
     $st->bind_param('iss', $employeeId, $from, $to);
     $st->execute();
     $attLwp = (float) ($st->get_result()->fetch_assoc()['lwp_c'] ?? 0);
@@ -2493,7 +2494,7 @@ function leaveLwpReport($year = 0, $month = 0, $departmentId = 0, $conn = null)
               HAVING lwp_days > 0
               ORDER BY d.department_name ASC, e.employee_code ASC';
 
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $days = (float) ($r['lwp_days'] ?? 0);
@@ -2525,7 +2526,7 @@ function leaveLwpReport($year = 0, $month = 0, $departmentId = 0, $conn = null)
         $dsql .= ' AND e.department_id = ' . $departmentId;
     }
     $dsql .= ' ORDER BY a.attendance_date DESC, e.employee_code ASC LIMIT 2000';
-    $dres = $conn->query($dsql);
+    $dres = $conn->query(unitScopeSql($dsql));
     if ($dres) {
         while ($r = $dres->fetch_assoc()) {
             // Skip week-off / holiday mis-tags

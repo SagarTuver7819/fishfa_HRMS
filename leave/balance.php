@@ -80,6 +80,7 @@ $qs = [
             <i class="fa-solid fa-arrow-left"></i> Back to Leave Requests
         </a>
         <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <?php if (unitScopeCanWrite('leave', 'edit')): ?>
             <form method="POST" action="<?php echo app_url('leave/allocate.php'); ?>" style="display:inline;"
                   onsubmit="return confirm('Allocate Leave Master yearly days to employees for <?php echo $year; ?>? Existing used days are kept.');">
                 <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
@@ -88,9 +89,12 @@ $qs = [
                     <i class="fa-solid fa-wand-magic-sparkles"></i> Allocate Year <?php echo $year; ?>
                 </button>
             </form>
+            <?php endif; ?>
+            <?php if (unitScopeCanWrite('leave', 'add')): ?>
             <a href="<?php echo app_url('leave/apply.php?department_id=' . $deptId . ($employeeId ? '&employee_id=' . $employeeId : '')); ?>" class="btn-primary">
                 <i class="fa-solid fa-plus"></i> Apply Leave
             </a>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -231,6 +235,7 @@ $qs = [
                     <?php endforeach; ?>
                 </div>
 
+                <?php $canEditBalance = unitScopeCanWrite('leave', 'edit'); $balanceRO = $canEditBalance ? '' : 'readonly'; ?>
                 <form method="POST" action="<?php echo app_url('leave/balance_save.php'); ?>">
                     <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
                     <input type="hidden" name="employee_id" value="<?php echo $employeeId; ?>">
@@ -256,9 +261,9 @@ $qs = [
                                         <input type="hidden" name="balance_id[]" value="<?php echo (int) $r['id']; ?>">
                                     </td>
                                     <td><?php echo htmlspecialchars($r['is_paid'] ?? 'Yes'); ?></td>
-                                    <td><input type="number" step="0.5" min="0" name="opening_days[]" class="form-control" value="<?php echo htmlspecialchars((string) $r['opening_days']); ?>"></td>
-                                    <td><input type="number" step="0.5" name="credited_days[]" class="form-control" value="<?php echo htmlspecialchars((string) $r['credited_days']); ?>"></td>
-                                    <td><input type="number" step="0.5" name="adjusted_days[]" class="form-control" value="<?php echo htmlspecialchars((string) $r['adjusted_days']); ?>"></td>
+                                    <td><input type="number" step="0.5" min="0" name="opening_days[]" <?php echo $balanceRO; ?> class="form-control" value="<?php echo htmlspecialchars((string) $r['opening_days']); ?>"></td>
+                                    <td><input type="number" step="0.5" name="credited_days[]" <?php echo $balanceRO; ?> class="form-control" value="<?php echo htmlspecialchars((string) $r['credited_days']); ?>"></td>
+                                    <td><input type="number" step="0.5" name="adjusted_days[]" <?php echo $balanceRO; ?> class="form-control" value="<?php echo htmlspecialchars((string) $r['adjusted_days']); ?>"></td>
                                     <td><strong><?php echo number_format((float) $r['used_days'], 1); ?></strong></td>
                                     <td><strong><?php echo number_format((float) $r['remaining_days'], 1); ?></strong></td>
                                 </tr>
@@ -266,9 +271,11 @@ $qs = [
                             </tbody>
                         </table>
                     </div>
+                    <?php if ($canEditBalance): ?>
                     <div class="form-actions sticky-actions">
                         <button type="submit" class="btn-primary"><i class="fa-solid fa-save"></i> Save Balance</button>
                     </div>
+                    <?php endif; ?>
                 </form>
             <?php else: ?>
                 <div class="table-wrap">

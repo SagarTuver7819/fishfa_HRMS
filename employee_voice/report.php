@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -41,7 +42,7 @@ $allTime = ['GRIEVANCE' => 0, 'SUGGESTION' => 0, 'SAFETY' => 0, 'total' => 0];
 try {
     $c = getDBConnection();
     ensureEmployeeVoiceTables($c);
-    $rs = $c->query("SELECT module_type, COUNT(*) AS c FROM ev_ticket WHERE is_deleted = 0 GROUP BY module_type");
+    $rs = $c->query(unitScopeSql("SELECT module_type, COUNT(*) AS c FROM ev_ticket WHERE is_deleted = 0 GROUP BY module_type"));
     if ($rs) {
         while ($row = $rs->fetch_assoc()) {
             $mt = strtoupper((string) ($row['module_type'] ?? ''));

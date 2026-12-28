@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../_bootstrap.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 require_once __DIR__ . '/../../includes/settings.php';
 
 $filterOp = trim((string) ($_GET['filter_operation'] ?? ''));
@@ -61,12 +62,12 @@ if ($mode === 'summary') {
                      i.sort_order ASC, i.id ASC";
 
     if ($params) {
-        $st = $conn->prepare($sql);
+        $st = $conn->prepare(unitScopeSql($sql));
         $st->bind_param($types, ...$params);
         $st->execute();
         $res = $st->get_result();
     } else {
-        $res = $conn->query($sql);
+        $res = $conn->query(unitScopeSql($sql));
     }
 
     $rows = [];
@@ -234,12 +235,12 @@ $sqlIds = "SELECT s.id
            ORDER BY s.year_no ASC, s.month_no ASC, e.employee_name ASC, s.operation ASC, s.id ASC";
 
 if ($params) {
-    $st = $conn->prepare($sqlIds);
+    $st = $conn->prepare(unitScopeSql($sqlIds));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();
 } else {
-    $res = $conn->query($sqlIds);
+    $res = $conn->query(unitScopeSql($sqlIds));
 }
 
 $sheetIds = [];

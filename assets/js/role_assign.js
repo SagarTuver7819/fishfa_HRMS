@@ -30,6 +30,8 @@
             html += '<option value="' + val + '"'
                 + ' data-code="' + ($opt.attr('data-code') || '') + '"'
                 + ' data-dept="' + optDept + '"'
+                + ' data-unit="' + ($opt.attr('data-unit') || '0') + '"'
+                + ' data-company="' + ($opt.attr('data-company') || '0') + '"'
                 + selected + '>'
                 + $opt.text()
                 + '</option>';
@@ -41,6 +43,36 @@
         $emp.html(html);
         if ($.fn.select2) {
             $emp.select2({ width: '100%', placeholder: 'Select Employee' });
+        }
+    }
+
+    function syncUnitField(useEmployeeUnit) {
+        var $group = $('#assignUnitGroup');
+        var $unit = $('#assignUnitId');
+        if (!$group.length || !$unit.length) {
+            return;
+        }
+        var ownUnit = $('#assignRoleId option:selected').attr('data-own-unit') === '1';
+        $group.toggle(ownUnit);
+        $unit.prop('disabled', !ownUnit).prop('required', ownUnit);
+
+        var $opt = $('#assignEmpId option:selected');
+        var company = String($opt.attr('data-company') || $unit.attr('data-company') || '0');
+        $unit.find('option').each(function () {
+            var $o = $(this);
+            if (!$o.attr('value')) {
+                return;
+            }
+            var hide = company !== '0' && String($o.attr('data-company')) !== company;
+            $o.prop('hidden', hide).prop('disabled', hide);
+            if (hide && $o.prop('selected')) {
+                $unit.val('');
+            }
+        });
+
+        if (useEmployeeUnit) {
+            var empUnit = String($opt.attr('data-unit') || '0');
+            $unit.val(empUnit !== '0' ? empUnit : '');
         }
     }
 
@@ -64,6 +96,15 @@
         $('#assignDeptId').on('change', function () {
             rebuildEmployeeOptions($(this).val() || '', '');
             $('#assignUsername').val('').data('auto', 1);
+            syncUnitField(true);
+        });
+
+        $('#assignRoleId').on('change', function () {
+            syncUnitField(false);
+        });
+        syncUnitField(!$('#assignUnitId').val());
+        $('#assignEmpId').on('change', function (e, keepUnit) {
+            syncUnitField(!keepUnit);
         });
 
         $(document).on('change', '#assignEmpId', function () {
@@ -100,7 +141,7 @@
 
         // Prefill username when employee already selected (e.g. ?employee_id=)
         if (initialEmp) {
-            $emp.trigger('change');
+            $emp.trigger('change', [true]);
         }
     });
 })(jQuery);

@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -112,7 +113,7 @@ if ($isAllReport) {
 }
 $filterDesigs = [];
 $fdWhere = "designation IS NOT NULL AND TRIM(designation) <> ''{$filterScope}" . ($deptId > 0 ? ' AND department_id = ' . (int) $deptId : '');
-$fq = $filterConn->query("SELECT DISTINCT TRIM(designation) AS d FROM employees WHERE {$fdWhere} ORDER BY d");
+$fq = $filterConn->query(unitScopeSql("SELECT DISTINCT TRIM(designation) AS d FROM employees WHERE {$fdWhere} ORDER BY d"));
 while ($fq && ($fr = $fq->fetch_assoc())) {
     $filterDesigs[] = $fr['d'];
 }
@@ -152,6 +153,10 @@ while ($fq && ($fr = $fq->fetch_assoc())) {
                     <i class="fa-solid fa-cloud-arrow-down"></i> Sync from Reference
                 </a>
             <?php endif; ?>
+            <button type="button" id="empFilterToggle" class="btn-secondary emp-filter-toggle" aria-expanded="false" aria-controls="empFilterForm">
+                <i class="fa-solid fa-filter"></i> Filter
+                <span class="emp-filter-count" id="empFilterCount" hidden></span>
+            </button>
             <?php if (!$isExit && canAccess('employees', 'add', $deptId)): ?>
                 <a href="<?php echo htmlspecialchars($addUrl); ?>" class="btn-primary">
                     <i class="fa-solid fa-plus"></i> Add Employee
@@ -190,7 +195,14 @@ while ($fq && ($fr = $fq->fetch_assoc())) {
     </div>
 
     <div class="data-card data-card-pad">
-        <div class="emp-filter-bar">
+        <form class="emp-filter-bar" id="empFilterForm" autocomplete="off" hidden>
+            <div class="emp-filter-item emp-filter-search">
+                <label for="empFilterSearch">Search</label>
+                <div class="emp-filter-search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="search" id="empFilterSearch" class="form-control" placeholder="Name, code or mobile">
+                </div>
+            </div>
             <?php if ($showCompanyFilter): ?>
             <div class="emp-filter-item">
                 <label for="empFilterCompany">Company</label>
@@ -223,10 +235,15 @@ while ($fq && ($fr = $fq->fetch_assoc())) {
                     <?php endforeach; ?>
                 </select>
             </div>
-            <button type="button" id="empFilterClear" class="btn-secondary emp-filter-clear">
-                <i class="fa-solid fa-filter-circle-xmark"></i> Clear
-            </button>
-        </div>
+            <div class="emp-filter-actions">
+                <button type="submit" id="empFilterApply" class="btn-primary">
+                    <i class="fa-solid fa-magnifying-glass"></i> Search
+                </button>
+                <button type="button" id="empFilterClear" class="btn-secondary">
+                    <i class="fa-solid fa-rotate-left"></i> Clear
+                </button>
+            </div>
+        </form>
         <div class="table-wrap">
             <table id="employeesTable" class="display data-table nowrap" style="width:100%">
                 <thead>

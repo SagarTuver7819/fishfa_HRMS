@@ -94,9 +94,11 @@ $soonLimit = date('Y-m-d', strtotime('+14 days'));
             <i class="fa-solid fa-arrow-left"></i> Leave Requests
         </a>
         <div class="toolbar-actions">
+            <?php if (unitScopeCanWrite('leave', 'add')): ?>
             <a href="<?php echo app_url('leave/apply.php'); ?>" class="btn-primary">
                 <i class="fa-solid fa-plus"></i> Apply Leave
             </a>
+            <?php endif; ?>
         </div>
     </div>
 

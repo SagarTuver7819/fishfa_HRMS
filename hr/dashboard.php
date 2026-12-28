@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -52,7 +53,9 @@ if ($hour < 12) {
 } else {
     $greet = 'Good Evening';
 }
-$userName = trim((string) ($_SESSION['full_name'] ?? $_SESSION['username'] ?? 'HR'));
+$userName = isset($_SESSION['full_name'])
+    ? formatPersonName($_SESSION['full_name'])
+    : trim((string) ($_SESSION['username'] ?? 'HR'));
 $roleLabel = function_exists('getUserRoleLabel') ? getUserRoleLabel() : 'HR';
 
 // Company logo for greeting (Admin / HR dashboard brand mark)
@@ -89,14 +92,14 @@ $hrCompanyId = getCurrentCompanyId();
 $hrSeeAll = seesAllCompanies();
 $hrCoSql = $hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND company_id = ' . (int) $hrCompanyId : ' AND 1=0');
 
-$r = $conn->query("SELECT COUNT(*) AS c FROM employees WHERE status = 1{$hrCoSql}");
+$r = $conn->query(unitScopeSql("SELECT COUNT(*) AS c FROM employees WHERE status = 1{$hrCoSql}"));
 $kpi['active'] = $r ? (int) $r->fetch_assoc()['c'] : 0;
 
-$st = $conn->prepare(
+$st = $conn->prepare(unitScopeSql(
     "SELECT COUNT(*) AS c FROM employees
      WHERE status = 1 AND date_of_joining BETWEEN ? AND ?"
     . ($hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND company_id = ?' : ' AND 1=0'))
-);
+));
 if (!$hrSeeAll && $hrCompanyId > 0) {
     $st->bind_param('ssi', $monthStart, $monthEnd, $hrCompanyId);
 } else {
@@ -106,11 +109,11 @@ $st->execute();
 $kpi['joiners'] = (int) ($st->get_result()->fetch_assoc()['c'] ?? 0);
 $st->close();
 
-$st = $conn->prepare(
+$st = $conn->prepare(unitScopeSql(
     "SELECT COUNT(*) AS c FROM employees
      WHERE date_of_exit BETWEEN ? AND ?"
     . ($hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND company_id = ?' : ' AND 1=0'))
-);
+));
 if (!$hrSeeAll && $hrCompanyId > 0) {
     $st->bind_param('ssi', $monthStart, $monthEnd, $hrCompanyId);
 } else {
@@ -120,10 +123,10 @@ $st->execute();
 $kpi['exits'] = (int) ($st->get_result()->fetch_assoc()['c'] ?? 0);
 $st->close();
 
-$r = $conn->query("SELECT COUNT(*) AS c FROM leave_requests WHERE status = 'Pending'");
+$r = $conn->query(unitScopeSql("SELECT COUNT(*) AS c FROM leave_requests WHERE status = 'Pending'"));
 $kpi['pending_leave'] = $r ? (int) $r->fetch_assoc()['c'] : 0;
 
-$st = $conn->prepare(
+$st = $conn->prepare(unitScopeSql(
     "SELECT
         SUM(CASE WHEN day_status IN ('Present','Half Day') THEN 1 ELSE 0 END) AS present_c,
         SUM(CASE WHEN day_status = 'Absent' THEN 1 ELSE 0 END) AS absent_c,
@@ -132,7 +135,7 @@ $st = $conn->prepare(
      INNER JOIN employees e ON e.id = ads.employee_id AND e.status = 1
      WHERE ads.attendance_date = ?"
     . ($hrSeeAll ? '' : ($hrCompanyId > 0 ? ' AND e.company_id = ?' : ' AND 1=0'))
-);
+));
 if (!$hrSeeAll && $hrCompanyId > 0) {
     $st->bind_param('si', $today, $hrCompanyId);
 } else {
@@ -151,10 +154,10 @@ $kpi['kpi_submitted_today'] = kpiCountSubmittedOnDate($today, $conn);
 
 require_once __DIR__ . '/../includes/employee_voice_helper.php';
 ensureEmployeeVoiceTables($conn);
-$rEv = $conn->query(
+$rEv = $conn->query(unitScopeSql(
     "SELECT COUNT(*) AS c FROM ev_ticket
      WHERE is_deleted = 0 AND status NOT IN ('Closed','Rejected','Withdrawn','Verified','Resolved')"
-);
+));
 $kpi['voice_open'] = $rEv ? (int) $rEv->fetch_assoc()['c'] : 0;
 
 $presencePct = $kpi['active'] > 0
@@ -164,7 +167,7 @@ $presencePct = $kpi['active'] > 0
 // ── Monthly joiners / leavers ──────────────────────────
 $monthlyJoinEmployees = [];
 $monthlyLeftEmployees = [];
-$stJoin = $conn->prepare(
+$stJoin = $conn->prepare(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, d.department_name, e.date_of_joining
      FROM employees e
      LEFT JOIN departments d ON d.id = e.department_id
@@ -175,7 +178,7 @@ $stJoin = $conn->prepare(
        AND e.date_of_joining BETWEEN ? AND ?
      ORDER BY e.date_of_joining ASC, e.employee_name ASC
      LIMIT 60"
-);
+));
 $stJoin->bind_param('ss', $monthStart, $monthEnd);
 $stJoin->execute();
 $resJoin = $stJoin->get_result();
@@ -184,7 +187,7 @@ while ($row = $resJoin->fetch_assoc()) {
 }
 $stJoin->close();
 
-$stLeft = $conn->prepare(
+$stLeft = $conn->prepare(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, d.department_name, e.date_of_exit
      FROM employees e
      LEFT JOIN departments d ON d.id = e.department_id
@@ -194,7 +197,7 @@ $stLeft = $conn->prepare(
        AND e.date_of_exit BETWEEN ? AND ?
      ORDER BY e.date_of_exit ASC, e.employee_name ASC
      LIMIT 60"
-);
+));
 $stLeft->bind_param('ss', $monthStart, $monthEnd);
 $stLeft->execute();
 $resLeft = $stLeft->get_result();
@@ -222,7 +225,7 @@ $recentCirculars = array_slice($allCirc, 0, $expand === 'circulars' ? 50 : $pane
 // ── Work anniversaries (next 30 days) ───────────────────
 $workAnniversaries = [];
 $workAnniversariesTotal = 0;
-$stAnn = $conn->query(
+$stAnn = $conn->query(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, e.date_of_joining, e.designation, e.photo_file,
             d.department_name,
             t.next_on,
@@ -257,7 +260,7 @@ $stAnn = $conn->query(
        AND t.next_on BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
        AND TIMESTAMPDIFF(YEAR, e.date_of_joining, t.next_on) >= 1
      ORDER BY t.next_on ASC, e.employee_name ASC"
-);
+));
 $annCandidates = [];
 if ($stAnn) {
     while ($row = $stAnn->fetch_assoc()) {
@@ -272,7 +275,7 @@ $workAnniversaries = array_slice($annCandidates, 0, $expand === 'anniv' ? 50 : $
 // ── Birthdays (next 45 days) ───────────────────────────
 $upcomingBirthdays = [];
 $upcomingBirthdaysTotal = 0;
-$stBday = $conn->query(
+$stBday = $conn->query(unitScopeSql(
     "SELECT e.id, e.employee_code, e.employee_name, e.date_of_birth, e.designation, e.photo_file,
             d.department_name,
             DATE_FORMAT(e.date_of_birth, '%m-%d') AS md
@@ -284,7 +287,7 @@ $stBday = $conn->query(
        AND e.date_of_birth != '0000-00-00'
      ORDER BY e.employee_name ASC
      LIMIT 500"
-);
+));
 $bdayCandidates = [];
 $cutoff = new DateTime('today');
 $bdayLimitDt = (clone $cutoff)->modify('+45 days');
@@ -318,7 +321,7 @@ $upcomingBirthdays = array_slice($bdayCandidates, 0, $expand === 'bday' ? 50 : $
 
 // ── Pending leaves ─────────────────────────────────────
 $pendingLeaves = [];
-$res = $conn->query(
+$res = $conn->query(unitScopeSql(
     "SELECT lr.id, lr.from_date, lr.to_date, lr.days, lr.leave_half, lr.reason, lr.created_at,
             e.employee_name, e.employee_code, e.id AS employee_id,
             d.department_name, lt.code, lt.leave_type
@@ -329,7 +332,7 @@ $res = $conn->query(
      WHERE lr.status = 'Pending'
      ORDER BY lr.created_at DESC
      LIMIT 12"
-);
+));
 if ($res) {
     while ($row = $res->fetch_assoc()) {
         $pendingLeaves[] = $row;
@@ -360,7 +363,7 @@ $st->close();
 
 // ── Voice recent open tickets ──────────────────────────
 $voiceTickets = [];
-$resVoice = $conn->query(
+$resVoice = $conn->query(unitScopeSql(
     "SELECT t.id, t.ticket_no, t.module_type, t.subject, t.status, t.priority, t.submitted_at,
             e.employee_name, e.employee_code
      FROM ev_ticket t
@@ -371,7 +374,7 @@ $resVoice = $conn->query(
         CASE WHEN t.priority = 'Critical' THEN 0 WHEN t.priority = 'High' THEN 1 ELSE 2 END,
         t.submitted_at DESC
      LIMIT 10"
-);
+));
 if ($resVoice) {
     while ($row = $resVoice->fetch_assoc()) {
         $voiceTickets[] = $row;
@@ -405,6 +408,10 @@ require_once __DIR__ . '/../includes/header.php';
                         <p>
                             HR Workspace
                             · <strong class="emp-dash-desig"><?php echo htmlspecialchars($roleLabel); ?></strong>
+                            <?php $dashUnitScope = unitScopeCurrent(); ?>
+                            <?php if ($dashUnitScope !== null): ?>
+                            · <?php echo htmlspecialchars($dashUnitScope['unit_name'] !== '' ? $dashUnitScope['unit_name'] : 'No unit assigned'); ?>
+                            <?php endif; ?>
                             · <?php echo htmlspecialchars(date('l, d F Y')); ?>
                         </p>
                     </div>
@@ -444,14 +451,24 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="hr-emp-quickbar">
+        <?php if (unitScopeCanWrite('employees', 'add')): ?>
         <a class="btn-primary" href="<?php echo app_url('dashboard.php#department-workspace'); ?>"><i class="fa-solid fa-user-plus"></i> Add Employee</a>
+        <?php else: ?>
+        <a class="btn-primary" href="<?php echo app_url('employees/index.php'); ?>"><i class="fa-solid fa-users"></i> View Employees</a>
+        <?php endif; ?>
+        <?php if (unitScopeCanWrite('attendance', 'edit')): ?>
         <a class="btn-ghost" href="<?php echo app_url('attendance/manual.php'); ?>"><i class="fa-solid fa-pen-to-square"></i> Manual Attendance</a>
+        <?php endif; ?>
         <a class="btn-ghost" href="<?php echo app_url('leave/index.php'); ?>"><i class="fa-solid fa-scale-balanced"></i> Leave Desk</a>
         <?php if (function_exists('kpiModuleVisible') && kpiModuleVisible()): ?>
         <a class="btn-ghost" href="<?php echo app_url('hr/kpi.php'); ?>"><i class="fa-solid fa-clipboard-list"></i> KPI Reports</a>
         <?php endif; ?>
+        <?php if (unitScopeCanWrite('circulars', 'add')): ?>
         <a class="btn-ghost" href="<?php echo app_url('circulars/edit.php'); ?>"><i class="fa-solid fa-file-circle-plus"></i> Add Circular</a>
+        <?php endif; ?>
+        <?php if (unitScopeCanWrite('policies', 'add')): ?>
         <a class="btn-ghost" href="<?php echo app_url('policies/edit.php'); ?>"><i class="fa-solid fa-scroll"></i> Add Policy</a>
+        <?php endif; ?>
         <a class="btn-ghost" href="<?php echo app_url('employee_voice/index.php'); ?>"><i class="fa-solid fa-comments"></i> Employee Voice</a>
     </div>
 

@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/employee_helper.php';
+require_once __DIR__ . '/unit_scope.php';
 
 /**
  * @return array<string, array{label:string, accept:string, exts:string[], icon:string}>
@@ -156,11 +157,11 @@ function getEmployeeRelatedDocuments($employeeId, $conn = null)
     ensureEmployeeRelatedDocumentsTables($conn);
 
     $out = [];
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT id, employee_id, doc_type, file_path, uploaded_by, created_at, updated_at
          FROM employee_related_documents
          WHERE employee_id = ?'
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $res = $st->get_result();
@@ -258,9 +259,9 @@ function upsertEmployeeRelatedDocument($employeeId, $docType, $filePath, $upload
     ensureEmployeeRelatedDocumentsTables($conn);
 
     $oldPath = '';
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT file_path FROM employee_related_documents WHERE employee_id = ? AND doc_type = ? LIMIT 1'
-    );
+    ));
     $st->bind_param('is', $employeeId, $docType);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();
@@ -332,9 +333,9 @@ function notifyStaffEmployeeDocumentUploaded($employeeId, $docType, $excludeUser
     ensureEmployeeRelatedDocumentsTables($conn);
 
     $emp = null;
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT employee_code, employee_name FROM employees WHERE id = ? LIMIT 1'
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $emp = $st->get_result()->fetch_assoc();
@@ -398,7 +399,7 @@ function fetchUnreadEmployeeDocumentNotifications($userId, $limit = 8, $conn = n
     ensureEmployeeRelatedDocumentsTables($conn);
 
     $rows = [];
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT n.id, n.user_id, n.employee_id, n.doc_type, n.event_type, n.title, n.body,
                 n.created_at, DATE(n.created_at) AS notify_date,
                 e.employee_code, e.employee_name
@@ -407,7 +408,7 @@ function fetchUnreadEmployeeDocumentNotifications($userId, $limit = 8, $conn = n
          WHERE n.user_id = ? AND n.read_at IS NULL
          ORDER BY n.id DESC
          LIMIT ' . $limit
-    );
+    ));
     $st->bind_param('i', $userId);
     $st->execute();
     $res = $st->get_result();
@@ -480,7 +481,7 @@ function getEmployeesWithPendingRelatedDocuments($limit = 8, $conn = null)
     $types = array_keys(employeeRelatedDocumentTypes());
     $total = count($types);
     $rows = [];
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT e.id, e.employee_code, e.employee_name,
                 COUNT(d.id) AS done_count
          FROM employees e
@@ -490,7 +491,7 @@ function getEmployeesWithPendingRelatedDocuments($limit = 8, $conn = null)
          HAVING done_count > 0 AND done_count < {$total}
          ORDER BY done_count ASC, e.employee_name ASC
          LIMIT {$limit}"
-    );
+    ));
     if ($res) {
         while ($row = $res->fetch_assoc()) {
             $empId = (int) $row['id'];

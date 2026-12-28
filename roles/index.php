@@ -107,7 +107,7 @@ if (isset($_GET['msg'])) {
                                 <?php endif; ?>
                             </td>
                             <td><?php echo htmlspecialchars($r['code'] ?? '—'); ?></td>
-                            <td><?php echo !empty($r['see_all_companies']) ? 'Both companies' : 'Own company'; ?></td>
+                            <td><?php echo !empty($r['own_unit_only']) ? 'Own unit' : (!empty($r['see_all_companies']) ? 'Both companies' : 'Own company'); ?></td>
                             <td><?php echo (int) ($r['user_count'] ?? 0); ?></td>
                             <td>
                                 <?php if ((int) $r['status'] === 1): ?>

@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/employee_voice_helper.php';
@@ -18,12 +19,12 @@ if ($attId <= 0) {
 
 $conn = getDBConnection();
 ensureEmployeeVoiceTables($conn);
-$st = $conn->prepare(
+$st = $conn->prepare(unitScopeSql(
     'SELECT a.*, t.employee_id
      FROM ev_attachments a
      INNER JOIN ev_ticket t ON t.id = a.ticket_id
      WHERE a.id = ? AND t.is_deleted = 0 LIMIT 1'
-);
+));
 $st->bind_param('i', $attId);
 $st->execute();
 $row = $st->get_result()->fetch_assoc();

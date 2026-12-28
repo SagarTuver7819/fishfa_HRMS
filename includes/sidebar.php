@@ -12,6 +12,7 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/unit_scope.php';
 if (!function_exists('canAccess')) {
     require_once __DIR__ . '/permission_helper.php';
 }
@@ -538,8 +539,12 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                 </button>
                 <div class="sidebar-submenu">
                     <a href="<?php echo app_url('attendance/index.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'attendance_list' ? 'active' : ''; ?>"><i class="fa-solid fa-list"></i><span>Attendance List</span></a>
+                    <?php if (unitScopeCanWrite('attendance', 'edit')): ?>
                     <a href="<?php echo app_url('attendance/manual.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'attendance_manual' ? 'active' : ''; ?>"><i class="fa-solid fa-pen-to-square"></i><span>Manual Entry</span></a>
+                    <?php endif; ?>
+                    <?php if (unitScopeCanWrite('attendance', 'add')): ?>
                     <a href="<?php echo app_url('attendance/import.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'attendance_import' ? 'active' : ''; ?>"><i class="fa-solid fa-file-import"></i><span>Import</span></a>
+                    <?php endif; ?>
                     <a href="<?php echo app_url('attendance/report.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'attendance_report' ? 'active' : ''; ?>"><i class="fa-solid fa-chart-simple"></i><span>Report</span></a>
                     <a href="<?php echo app_url('attendance/late_report.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'attendance_late' ? 'active' : ''; ?>"><i class="fa-solid fa-user-clock"></i><span>Late / Early</span></a>
                     <a href="<?php echo app_url('attendance/history.php'); ?>" class="sidebar-link sidebar-sublink <?php echo $sidebarActive === 'attendance_history' ? 'active' : ''; ?>"><i class="fa-solid fa-clock-rotate-left"></i><span>Import History</span></a>
@@ -675,11 +680,13 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <i class="fa-solid fa-utensils"></i>
                         <span>Canteen Report</span>
                     </a>
+                    <?php if (unitScopeCanWrite('attendance', 'edit')): ?>
                     <a href="<?php echo app_url('attendance/manual.php?department_id=' . $sidebarDeptId . '&show=1'); ?>"
                        class="sidebar-link <?php echo $sidebarActive === 'attendance_manual' ? 'active' : ''; ?>">
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span>Manual Attendance</span>
                     </a>
+                    <?php endif; ?>
                     <a href="<?php echo app_url('attendance/report.php?show=1&department_id=' . $sidebarDeptId); ?>"
                        class="sidebar-link <?php echo $sidebarActive === 'attendance_report' ? 'active' : ''; ?>">
                         <i class="fa-solid fa-user-check"></i>
@@ -690,16 +697,20 @@ $sidebarCompanyName = function_exists('getCompanyName') ? getCompanyName() : 'Fi
                         <i class="fa-solid fa-calendar-check"></i>
                         <span>Salary Structure</span>
                     </a>
+                    <?php if (unitScopeCanWrite('payroll', 'edit')): ?>
                     <a href="<?php echo app_url('payroll/jobwork.php?department_id=' . $sidebarDeptId); ?>"
                        class="sidebar-link <?php echo $sidebarActive === 'jobwork' ? 'active' : ''; ?>">
                         <i class="fa-solid fa-gears"></i>
                         <span>Jobwork Entry</span>
                     </a>
+                    <?php endif; ?>
+                    <?php if (unitScopeCanWrite('payroll', 'add')): ?>
                     <a href="<?php echo app_url('payroll/generate.php?department_id=' . $sidebarDeptId); ?>"
                        class="sidebar-link <?php echo $sidebarActive === 'generate' ? 'active' : ''; ?>">
                         <i class="fa-solid fa-indian-rupee-sign"></i>
                         <span>Generate Salary</span>
                     </a>
+                    <?php endif; ?>
                     <a href="<?php echo app_url('payroll/register.php?department_id=' . $sidebarDeptId); ?>"
                        class="sidebar-link <?php echo $sidebarActive === 'salary_register' ? 'active' : ''; ?>">
                         <i class="fa-solid fa-table"></i>

@@ -76,7 +76,9 @@ $basic = (float) ($emp['decided_salary'] ?? 0);
             </div>
         <?php endif; ?>
 
+        <?php $canEditSalary = unitScopeCanWrite('employees', 'edit'); ?>
         <form method="POST" action="<?php echo app_url('employees/salary_save.php'); ?>" class="employee-form">
+            <?php if (!$canEditSalary): ?><fieldset disabled style="border:0;margin:0;padding:0;min-width:0;"><?php endif; ?>
             <input type="hidden" name="employee_id" value="<?php echo $id; ?>">
             <input type="hidden" name="pay_type" value="<?php echo htmlspecialchars($payType); ?>">
 
@@ -157,11 +159,14 @@ $basic = (float) ($emp['decided_salary'] ?? 0);
                 </div>
             <?php endif; ?>
 
+            <?php if (!$canEditSalary): ?></fieldset><?php endif; ?>
             <div class="form-actions sticky-actions">
+                <?php if ($canEditSalary): ?>
                 <button type="submit" class="btn-primary">
                     <i class="fa-solid fa-floppy-disk"></i> Save Salary Details
                 </button>
-                <a href="<?php echo app_url('employees/view.php?id=' . $id); ?>" class="btn-secondary">Cancel</a>
+                <?php endif; ?>
+                <a href="<?php echo app_url('employees/view.php?id=' . $id); ?>" class="btn-secondary"><?php echo $canEditSalary ? 'Cancel' : 'Back'; ?></a>
             </div>
         </form>
     </div>

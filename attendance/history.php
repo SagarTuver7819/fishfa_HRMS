@@ -30,12 +30,18 @@ require_once __DIR__ . '/../includes/header.php';
 
 <main class="dashboard-main">
     <div class="page-toolbar flex-between">
+        <?php if (unitScopeCanWrite('attendance', 'add')): ?>
         <a href="<?php echo app_url('attendance/import.php'); ?>" class="back-link">
             <i class="fa-solid fa-arrow-left"></i> Back to Import
         </a>
         <a href="<?php echo app_url('attendance/import.php'); ?>" class="btn-primary">
             <i class="fa-solid fa-file-import"></i> New Import
         </a>
+        <?php else: ?>
+        <a href="<?php echo app_url('attendance/index.php'); ?>" class="back-link">
+            <i class="fa-solid fa-arrow-left"></i> Back to Attendance
+        </a>
+        <?php endif; ?>
     </div>
 
     <div class="form-page-card">

@@ -126,6 +126,44 @@ $canPickCompany = (function_exists('isSystemAdminUser') && isSystemAdminUser())
 $selectedCompanyId = (int) empField($employee, 'company_id', 0);
 $selectedUnitId = (int) empField($employee, 'unit_branch_id', 0);
 $selectedCategoryId = (int) empField($employee, 'category_id', 0);
+require_once __DIR__ . '/../includes/permission_helper.php';
+ensureRoleTables();
+$portalRoles = fetchRoles(true);
+$selectedPortalRoleId = 0;
+$portalUsername = '';
+$portalPassword = '';
+if ($empId > 0) {
+    $prConn = getDBConnection();
+    $prStmt = $prConn->prepare("SELECT custom_role_id, username, password FROM users WHERE employee_id = ? AND role = 'employee' LIMIT 1");
+    if ($prStmt) {
+        $prStmt->bind_param('i', $empId);
+        $prStmt->execute();
+        $prRow = $prStmt->get_result()->fetch_assoc();
+        $prStmt->close();
+        $selectedPortalRoleId = (int) ($prRow['custom_role_id'] ?? 0);
+        $portalUsername = (string) ($prRow['username'] ?? '');
+        $portalPassword = (string) ($prRow['password'] ?? '');
+    }
+    $prConn->close();
+} else {
+    foreach ($portalRoles as $pr) {
+        if (strcasecmp(trim((string) ($pr['name'] ?? '')), 'Employee Role') === 0) {
+            $selectedPortalRoleId = (int) $pr['id'];
+            break;
+        }
+    }
+    if ($selectedPortalRoleId <= 0) {
+        $selectedPortalRoleId = getRoleIdByCode('OFFICE_STAFF');
+    }
+}
+require_once __DIR__ . '/../includes/unit_scope.php';
+$lockedUnitId = unitScopeUnitId();
+if ($lockedUnitId > 0) {
+    $selectedUnitId = $lockedUnitId;
+    $unitBranches = array_values(array_filter($unitBranches, static function ($ub) use ($lockedUnitId) {
+        return (int) $ub['id'] === $lockedUnitId;
+    }));
+}
 if ($selectedCompanyId <= 0) {
     $selectedCompanyId = (int) getCurrentCompanyId();
 }
@@ -261,7 +299,9 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                 </div>
                 <div class="form-group"><label>Unit</label>
                     <select name="unit_branch_id" id="empUnitBranchId" class="form-control">
+                        <?php if ($lockedUnitId <= 0): ?>
                         <option value="">— Select Unit —</option>
+                        <?php endif; ?>
                         <?php foreach ($unitBranches as $ub): ?>
                             <option value="<?php echo (int) $ub['id']; ?>"
                                     data-company-id="<?php echo (int) ($ub['company_id'] ?? 0); ?>"
@@ -542,6 +582,30 @@ $ob = empField($employee, 'overtime_benefits', 'No');
                             <label><input type="radio" name="canteen_use" value="Yes" <?php echo $canteenUse === 'Yes' ? 'checked' : ''; ?>> Yes</label>
                             <label><input type="radio" name="canteen_use" value="No" <?php echo $canteenUse === 'No' ? 'checked' : ''; ?>> No</label>
                         </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Role (Portal Access)</label>
+                        <select name="portal_role_id" class="form-control">
+                            <option value="0">— No Portal Login —</option>
+                            <?php foreach ($portalRoles as $pr): ?>
+                                <option value="<?php echo (int) $pr['id']; ?>"
+                                        <?php echo $selectedPortalRoleId === (int) $pr['id'] ? 'selected' : ''; ?>>
+                                    <?php echo htmlspecialchars($pr['name']); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Login Username</label>
+                        <input type="text" name="portal_username" class="form-control" maxlength="100"
+                               autocomplete="off" placeholder="Auto: Employee Code"
+                               value="<?php echo htmlspecialchars($portalUsername); ?>">
+                    </div>
+                    <div class="form-group">
+                        <label>Login Password</label>
+                        <input type="text" name="portal_password" class="form-control" maxlength="100"
+                               autocomplete="off" placeholder="Auto: FirstName@123"
+                               value="<?php echo htmlspecialchars($portalPassword); ?>">
                     </div>
                 </div>
 

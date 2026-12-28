@@ -6,6 +6,7 @@
 require_once __DIR__ . '/config/app.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/unit_scope.php';
 require_once __DIR__ . '/includes/settings.php';
 require_once __DIR__ . '/includes/company_helper.php';
 require_once __DIR__ . '/includes/permission_helper.php';
@@ -80,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ensureCompaniesSchema();
         ensureRoleTables();
         $conn = getDBConnection();
+        normalizeStoredPersonNames($conn);
 
         $co = null;
         if ($needCompany) {
@@ -201,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($roleCode === 'DEPT_HEAD') {
                     $hd = $_SESSION['headed_department_ids'][0] ?? 0;
                     header('Location: ' . app_url($hd > 0 ? ('employees/index.php?department_id=' . (int) $hd) : 'hr/dashboard.php'));
-                } elseif ($roleCode === 'HR_ROLE' || $roleCode === 'ADMIN_RIGHTS') {
+                } elseif ($roleCode === 'HR_ROLE' || $roleCode === 'ADMIN_RIGHTS' || unitScopeActive()) {
                     header('Location: ' . app_url('hr/dashboard.php'));
                 } elseif ($userRole === 'employee' || $roleCode === 'OFFICE_STAFF') {
                     $_SESSION['show_company_popup'] = 1;

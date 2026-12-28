@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
 require_once __DIR__ . '/../includes/master_helper.php';
@@ -33,11 +34,11 @@ $conn = getDBConnection();
 ensureEmployeesTable($conn);
 
 $emps = [];
-$st = $conn->prepare(
+$st = $conn->prepare(unitScopeSql(
     "SELECT id, employee_code, employee_name FROM employees
      WHERE status = 1 AND department_id = ? AND pay_type = 'Jobwork'
      ORDER BY employee_code ASC"
-);
+));
 $st->bind_param('i', $deptId);
 $st->execute();
 $emps = $st->get_result()->fetch_all(MYSQLI_ASSOC);

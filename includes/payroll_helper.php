@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/master_helper.php';
 require_once __DIR__ . '/employee_helper.php';
 
@@ -121,7 +122,7 @@ function getEmployeeSalaryDetails($employeeId)
     ensurePayrollTables($conn);
     $employeeId = (int) $employeeId;
     $rows = [];
-    $stmt = $conn->prepare("SELECT * FROM employee_salary_details WHERE employee_id = ? ORDER BY id ASC");
+    $stmt = $conn->prepare(unitScopeSql("SELECT * FROM employee_salary_details WHERE employee_id = ? ORDER BY id ASC"));
     $stmt->bind_param('i', $employeeId);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -180,7 +181,7 @@ function diaryMonthCache($month, $year, $clear = false)
     $conn = getDBConnection();
     ensurePayrollTables($conn);
     $rows = [];
-    $stmt = $conn->prepare("SELECT * FROM salary_diary WHERE month_no = ? AND year_no = ?");
+    $stmt = $conn->prepare(unitScopeSql("SELECT * FROM salary_diary WHERE month_no = ? AND year_no = ?"));
     $stmt->bind_param('ii', $month, $year);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -218,12 +219,12 @@ function jobworkMonthCache($month, $year)
     if (is_file(__DIR__ . '/contractor_helper.php')) {
         require_once __DIR__ . '/contractor_helper.php';
         ensureContractorTables($conn);
-        $res = $conn->query(
+        $res = $conn->query(unitScopeSql(
             "SELECT employee_id, SUM(total_amount) AS a, SUM(total_qty) AS q
              FROM contractor_operation_sheets
              WHERE month_no = {$month} AND year_no = {$year} AND status = 1
              GROUP BY employee_id"
-        );
+        ));
         if ($res) {
             while ($row = $res->fetch_assoc()) {
                 $id = (int) $row['employee_id'];
@@ -231,12 +232,12 @@ function jobworkMonthCache($month, $year)
                 $qty[$id] = (float) $row['q'];
             }
         }
-        $res2 = $conn->query(
+        $res2 = $conn->query(unitScopeSql(
             "SELECT i.days_json, s.employee_id
              FROM contractor_operation_items i
              INNER JOIN contractor_operation_sheets s ON s.id = i.sheet_id
              WHERE s.month_no = {$month} AND s.year_no = {$year} AND s.status = 1"
-        );
+        ));
         if ($res2) {
             while ($row = $res2->fetch_assoc()) {
                 $id = (int) $row['employee_id'];
@@ -259,12 +260,12 @@ function jobworkMonthCache($month, $year)
 
     $fromEsc = $conn->real_escape_string($from);
     $toEsc = $conn->real_escape_string($to);
-    $res3 = $conn->query(
+    $res3 = $conn->query(unitScopeSql(
         "SELECT employee_id, SUM(amount) AS a, SUM(quantity) AS q
          FROM jobwork_entries
          WHERE work_date BETWEEN '{$fromEsc}' AND '{$toEsc}'
          GROUP BY employee_id"
-    );
+    ));
     if ($res3) {
         while ($row = $res3->fetch_assoc()) {
             $id = (int) $row['employee_id'];
@@ -272,10 +273,10 @@ function jobworkMonthCache($month, $year)
             $qty[$id] = ($qty[$id] ?? 0) + (float) $row['q'];
         }
     }
-    $res4 = $conn->query(
+    $res4 = $conn->query(unitScopeSql(
         "SELECT employee_id, DAY(work_date) AS d FROM jobwork_entries
          WHERE work_date BETWEEN '{$fromEsc}' AND '{$toEsc}' AND quantity > 0"
-    );
+    ));
     if ($res4) {
         while ($row = $res4->fetch_assoc()) {
             $id = (int) $row['employee_id'];
@@ -297,10 +298,10 @@ function getJobworkEntryTotal($employeeId, $month, $year)
     ensurePayrollTables($conn);
     $from = sprintf('%04d-%02d-01', $year, $month);
     $to = date('Y-m-t', strtotime($from));
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT COALESCE(SUM(amount),0) AS total FROM jobwork_entries
          WHERE employee_id = ? AND work_date BETWEEN ? AND ?"
-    );
+    ));
     $stmt->bind_param('iss', $employeeId, $from, $to);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -330,14 +331,14 @@ function getDepartmentJobworkList($departmentId, $month, $year)
     $conn = getDBConnection();
     ensurePayrollTables($conn);
 
-    $lq = $conn->prepare(
+    $lq = $conn->prepare(unitScopeSql(
         "SELECT j.id, j.work_date, j.item_name, j.quantity, j.rate, j.amount, j.remarks,
                 e.employee_code, e.employee_name
          FROM jobwork_entries j
          INNER JOIN employees e ON e.id = j.employee_id
          WHERE e.department_id = ? AND j.work_date BETWEEN ? AND ?
          ORDER BY j.work_date DESC, j.id DESC"
-    );
+    ));
     $lq->bind_param('iss', $departmentId, $from, $to);
     $lq->execute();
     $manual = $lq->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -363,7 +364,7 @@ function getDepartmentJobworkList($departmentId, $month, $year)
         require_once __DIR__ . '/contractor_helper.php';
         ensureContractorTables($conn);
 
-        $oq = $conn->prepare(
+        $oq = $conn->prepare(unitScopeSql(
             "SELECT s.id AS sheet_id, s.employee_id, s.operation, s.month_no, s.year_no,
                     i.product_id, i.rate, i.ot_rate, i.rejection_rate, i.days_json,
                     e.employee_code, e.employee_name,
@@ -376,7 +377,7 @@ function getDepartmentJobworkList($departmentId, $month, $year)
              WHERE s.month_no = ? AND s.year_no = ? AND s.status = 1
                AND (e.department_id = ? OR em.department_id = ?)
              ORDER BY e.employee_code ASC, i.sort_order ASC, i.id ASC"
-        );
+        ));
         $oq->bind_param('iiii', $month, $year, $departmentId, $departmentId);
         $oq->execute();
         $orl = $oq->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -566,13 +567,13 @@ function getContractorUnderEmployees($mainContractorId)
     ensureEmployeesTable($conn);
     $mainContractorId = (int) $mainContractorId;
     $rows = [];
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare(unitScopeSql(
         "SELECT e.*, d.department_name
          FROM employees e
          LEFT JOIN departments d ON d.id = e.department_id
          WHERE e.status = 1 AND e.pay_type = 'Jobwork' AND e.main_contractor_id = ?
          ORDER BY e.employee_code ASC"
-    );
+    ));
     $stmt->bind_param('i', $mainContractorId);
     $stmt->execute();
     $res = $stmt->get_result();
@@ -774,11 +775,11 @@ function payrollAttendanceAlignedTotals(array $emp, $month, $year, $conn = null)
     $from = sprintf('%04d-%02d-01', $year, $month);
     $to = date('Y-m-t', strtotime($from));
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT attendance_date, day_status, remarks, working_minutes, punch_in, punch_out, source
          FROM attendance_day_status
          WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-    );
+    ));
     $st->bind_param('iss', $employeeId, $from, $to);
     $st->execute();
     $res = $st->get_result();

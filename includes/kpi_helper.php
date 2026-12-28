@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/text_case.php';
+require_once __DIR__ . '/unit_scope.php';
 /**
  * Employee hourly KPI sheets (shift-wise)
  */
@@ -182,7 +184,7 @@ if (!function_exists('ensureKpiTables')) {
         }
         ensureKpiTables($conn);
         $sheetId = (int) $sheetId;
-        $st = $conn->prepare('SELECT * FROM kpi_sheets WHERE id = ? LIMIT 1');
+        $st = $conn->prepare(unitScopeSql('SELECT * FROM kpi_sheets WHERE id = ? LIMIT 1'));
         $st->bind_param('i', $sheetId);
         $st->execute();
         $row = $st->get_result()->fetch_assoc();
@@ -203,7 +205,7 @@ if (!function_exists('ensureKpiTables')) {
         ensureKpiTables($conn);
         $employeeId = (int) $employeeId;
         $date = substr((string) $date, 0, 10);
-        $st = $conn->prepare('SELECT * FROM kpi_sheets WHERE employee_id = ? AND kpi_date = ? LIMIT 1');
+        $st = $conn->prepare(unitScopeSql('SELECT * FROM kpi_sheets WHERE employee_id = ? AND kpi_date = ? LIMIT 1'));
         $st->bind_param('is', $employeeId, $date);
         $st->execute();
         $row = $st->get_result()->fetch_assoc();
@@ -266,7 +268,7 @@ if (!function_exists('ensureKpiTables')) {
         $shiftIn = $built['shift_in'];
         $shiftOut = $built['shift_out'];
         $shiftLabel = $built['shift_label'];
-        $prepared = trim((string) ($emp['employee_name'] ?? ''));
+        $prepared = formatPersonName($emp['employee_name'] ?? '');
 
         $st = $conn->prepare(
             "INSERT INTO kpi_sheets (employee_id, kpi_date, shift_label, shift_in, shift_out, status, prepared_by_name)
@@ -492,9 +494,9 @@ if (!function_exists('ensureKpiTables')) {
         }
         ensureKpiTables($conn);
         $date = substr((string) $date, 0, 10);
-        $st = $conn->prepare(
+        $st = $conn->prepare(unitScopeSql(
             "SELECT COUNT(*) AS c FROM kpi_sheets WHERE kpi_date = ? AND status = 'submitted'"
-        );
+        ));
         $st->bind_param('s', $date);
         $st->execute();
         $c = (int) ($st->get_result()->fetch_assoc()['c'] ?? 0);
@@ -538,7 +540,7 @@ if (!function_exists('ensureKpiTables')) {
 
         $rows = [];
         if ($types !== '') {
-            $st = $conn->prepare($sql);
+            $st = $conn->prepare(unitScopeSql($sql));
             $st->bind_param($types, ...$params);
             $st->execute();
             $res = $st->get_result();
@@ -547,7 +549,7 @@ if (!function_exists('ensureKpiTables')) {
             }
             $st->close();
         } else {
-            $res = $conn->query($sql);
+            $res = $conn->query(unitScopeSql($sql));
             if ($res) {
                 while ($r = $res->fetch_assoc()) {
                     $rows[] = $r;
@@ -579,7 +581,7 @@ if (!function_exists('ensureKpiTables')) {
         }
         $sql .= ' ORDER BY kpi_date DESC LIMIT ' . $limit;
 
-        $st = $conn->prepare($sql);
+        $st = $conn->prepare(unitScopeSql($sql));
         if ($onlyVisibleReports) {
             $st->bind_param('is', $employeeId, $today);
         } else {

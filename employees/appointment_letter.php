@@ -56,7 +56,7 @@ $department = trim((string) ($emp['department_name'] ?? ''));
 if ($department === '') {
     $department = '—';
 }
-$fullName = strtoupper(trim((string) ($emp['employee_name'] ?? '')));
+$fullName = formatPersonName($emp['employee_name'] ?? '');
 $empCode = trim((string) ($emp['employee_code'] ?? ''));
 $mobile = trim((string) ($emp['mobile_number'] ?? ''));
 if ($mobile === '') {
@@ -221,7 +221,6 @@ $h = function ($s) {
         }
         .to-block .name {
             font-weight: 700;
-            text-transform: uppercase;
         }
         .to-date {
             flex: 0 0 auto;

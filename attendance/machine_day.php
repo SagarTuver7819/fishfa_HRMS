@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -22,14 +23,14 @@ $toDate = trim((string) ($_GET['to_date'] ?? date('Y-m-d')));
 // Code list for dropdown
 $conn = getDBConnection();
 $codes = [];
-$cr = $conn->query(
+$cr = $conn->query(unitScopeSql(
     "SELECT employee_code, MAX(employee_name) AS employee_name, COUNT(*) AS c
      FROM machine_attendance_logs
      WHERE employee_code IS NOT NULL AND TRIM(employee_code) <> ''
      GROUP BY employee_code
      ORDER BY employee_code ASC
      LIMIT 2000"
-);
+));
 if ($cr) {
     while ($r = $cr->fetch_assoc()) {
         $codes[] = $r;

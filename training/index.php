@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -64,7 +65,7 @@ $sql .= ' ORDER BY COALESCE(e.date_of_joining, \'1970-01-01\') DESC, e.employee_
 
 $rows = [];
 if ($types !== '') {
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();
@@ -73,7 +74,7 @@ if ($types !== '') {
     }
     $st->close();
 } else {
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;

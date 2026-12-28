@@ -65,6 +65,7 @@ require_once __DIR__ . '/../includes/header.php';
             <a class="btn-secondary" href="<?php echo htmlspecialchars(app_url('attendance/report_excel.php?' . $excelQs)); ?>">
                 <i class="fa-solid fa-file-excel"></i> Export Excel
             </a>
+            <?php if (unitScopeCanWrite('attendance', 'edit')): ?>
             <a class="btn-primary" href="<?php echo htmlspecialchars(app_url('attendance/manual.php?' . http_build_query([
                 'department_id' => $deptId,
                 'month' => $month,
@@ -73,6 +74,7 @@ require_once __DIR__ . '/../includes/header.php';
             ]))); ?>">
                 <i class="fa-solid fa-pen-to-square"></i> Manual Entry
             </a>
+            <?php endif; ?>
         </div>
     </div>
 

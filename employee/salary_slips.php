@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -83,11 +84,11 @@ if ($month > $monthEnd) {
 ensurePayrollTables();
 $conn = getDBConnection();
 $slip = null;
-$st = $conn->prepare(
+$st = $conn->prepare(unitScopeSql(
     'SELECT * FROM salary_payslips
      WHERE employee_id = ? AND month_no = ? AND year_no = ?
      LIMIT 1'
-);
+));
 $st->bind_param('iii', $empId, $month, $year);
 $st->execute();
 $slip = $st->get_result()->fetch_assoc() ?: null;
@@ -95,7 +96,7 @@ $st->close();
 
 // Recent slips (only from joining month onward)
 $recent = [];
-$stR = $conn->prepare(
+$stR = $conn->prepare(unitScopeSql(
     'SELECT id, month_no, year_no, pay_type, present_days, working_days,
             earnings, deductions, net_salary, created_at
      FROM salary_payslips
@@ -103,7 +104,7 @@ $stR = $conn->prepare(
        AND (year_no > ? OR (year_no = ? AND month_no >= ?))
      ORDER BY year_no DESC, month_no DESC
      LIMIT 24'
-);
+));
 $stR->bind_param('iiii', $empId, $joinYear, $joinYear, $joinMonth);
 $stR->execute();
 $resR = $stR->get_result();

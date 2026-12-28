@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/text_case.php';
 /**
  * Recruitment — applications, uploads, QR apply URL
  */
@@ -1160,7 +1161,7 @@ if (!function_exists('ensureRecruitmentTables')) {
             recruitmentSqlIntOrNull($data['designation_id'] ?? 0) . ',' .
             recruitmentSqlStr($conn, $data['department_name'] ?? '') . ',' .
             recruitmentSqlStr($conn, $data['position_name'] ?? '') . ',' .
-            recruitmentSqlStr($conn, $data['full_name'] ?? '') . ',' .
+            recruitmentSqlStr($conn, formatPersonName($data['full_name'] ?? '')) . ',' .
             recruitmentSqlStr($conn, $data['email'] ?? '') . ',' .
             recruitmentSqlStr($conn, $data['mobile'] ?? '') . ',' .
             recruitmentSqlStr($conn, $data['alt_mobile'] ?? '') . ',' .
@@ -1708,7 +1709,7 @@ if (!function_exists('ensureRecruitmentTables')) {
             $joiningDate = date('Y-m-d');
         }
 
-        $name = trim((string) ($row['full_name'] ?? ''));
+        $name = formatPersonName($row['full_name'] ?? '');
         $mobile = trim((string) ($row['mobile'] ?? ''));
         $desig = trim((string) ($row['position_name'] ?? ''));
         $dob = !empty($row['dob']) ? (string) $row['dob'] : null;

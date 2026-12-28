@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_documents_helper.php';
@@ -21,10 +22,10 @@ if ($all) {
     markAllEmployeeDocumentNotificationsRead($userId);
 } elseif ($id > 0) {
     $conn = getDBConnection();
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT employee_id FROM employee_document_notifications
          WHERE id = ? AND user_id = ? LIMIT 1'
-    );
+    ));
     $st->bind_param('ii', $id, $userId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();

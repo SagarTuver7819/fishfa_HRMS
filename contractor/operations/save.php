@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../_bootstrap.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . app_url('contractor/operations/index.php'));
@@ -34,7 +35,7 @@ if (!isset($ops[$operation]) || $employeeId <= 0 || $month < 1 || $month > 12 ||
 $conn = getDBConnection();
 ensureContractorTables($conn);
 
-$jw = $conn->prepare("SELECT id FROM employees WHERE id = ? AND status = 1 AND pay_type = 'Jobwork' LIMIT 1");
+$jw = $conn->prepare(unitScopeSql("SELECT id FROM employees WHERE id = ? AND status = 1 AND pay_type = 'Jobwork' LIMIT 1"));
 $jw->bind_param('i', $employeeId);
 $jw->execute();
 $jwOk = $jw->get_result()->fetch_assoc();
@@ -45,7 +46,7 @@ if (!$jwOk) {
 }
 
 $dupSql = 'SELECT id FROM contractor_operation_sheets WHERE employee_id=? AND operation=? AND month_no=? AND year_no=? AND status=1 AND id<>? LIMIT 1';
-$dup = $conn->prepare($dupSql);
+$dup = $conn->prepare(unitScopeSql($dupSql));
 $dup->bind_param('isiii', $employeeId, $operation, $month, $year, $id);
 $dup->execute();
 $exists = $dup->get_result()->fetch_assoc();

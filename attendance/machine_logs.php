@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -78,7 +79,7 @@ if ($q !== '') {
 
 $sqlWhere = implode(' AND ', $where);
 
-$cst = $conn->prepare("SELECT COUNT(*) AS c FROM machine_attendance_logs l WHERE $sqlWhere");
+$cst = $conn->prepare(unitScopeSql("SELECT COUNT(*) AS c FROM machine_attendance_logs l WHERE $sqlWhere"));
 if ($types !== '') {
     $cst->bind_param($types, ...$params);
 }
@@ -87,9 +88,9 @@ $total = (int) ($cst->get_result()->fetch_assoc()['c'] ?? 0);
 $cst->close();
 
 $inOut = ['in' => 0, 'out' => 0];
-$sumSt = $conn->prepare(
+$sumSt = $conn->prepare(unitScopeSql(
     "SELECT punch_type, COUNT(*) AS c FROM machine_attendance_logs l WHERE $sqlWhere GROUP BY punch_type"
-);
+));
 if ($types !== '') {
     $sumSt->bind_param($types, ...$params);
 }
@@ -115,7 +116,7 @@ $typesList = $types . 'ii';
 $paramsList = $params;
 $paramsList[] = $perPage;
 $paramsList[] = $offset;
-$st = $conn->prepare($listSql);
+$st = $conn->prepare(unitScopeSql($listSql));
 $st->bind_param($typesList, ...$paramsList);
 $st->execute();
 $res = $st->get_result();

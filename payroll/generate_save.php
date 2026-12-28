@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -20,7 +21,7 @@ $conn = getDBConnection();
 ensureEmployeesTable($conn);
 ensurePayrollTables($conn);
 ensureAttendanceTables($conn);
-$stmt = $conn->prepare("SELECT * FROM employees WHERE status = 1 AND department_id = ?");
+$stmt = $conn->prepare(unitScopeSql("SELECT * FROM employees WHERE status = 1 AND department_id = ?"));
 $stmt->bind_param('i', $deptId);
 $stmt->execute();
 $emps = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);

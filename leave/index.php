@@ -30,7 +30,7 @@ if ($year < 2000 || $year > 2100) {
 
 $sessionEmpId = (int) ($_SESSION['employee_id'] ?? 0);
 $canApproveAny = canAccess('leave', 'edit', $deptId > 0 ? $deptId : 0);
-$selfOnly = function_exists('isEmployee') && isEmployee() && !$canApproveAny && !isDeptHeadRole();
+$selfOnly = function_exists('isEmployee') && isEmployee() && !$canApproveAny && !isDeptHeadRole() && !unitScopeActive();
 
 $department = $deptId > 0 ? getDepartmentById($deptId) : null;
 

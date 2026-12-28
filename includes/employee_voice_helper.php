@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 
 function evModuleTypes()
 {
@@ -720,7 +721,7 @@ function evGetTicket($ticketId, $conn = null)
             LEFT JOIN departments d ON d.id = t.department_id
             WHERE t.id = {$ticketId} AND t.is_deleted = 0
             LIMIT 1";
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     $row = $res ? $res->fetch_assoc() : null;
     if (!$row) {
         if ($close) {
@@ -821,7 +822,7 @@ function evListTickets(array $filters = [], $conn = null)
                 t.submitted_at DESC
             LIMIT ' . (!empty($filters['limit']) ? (int) $filters['limit'] : 2000);
     $rows = [];
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;
@@ -961,9 +962,9 @@ function evDashboardCounts($conn = null)
         'critical' => 0,
         'by_module' => ['GRIEVANCE' => 0, 'SUGGESTION' => 0, 'SAFETY' => 0],
     ];
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT module_type, COUNT(*) AS c FROM ev_ticket WHERE is_deleted = 0 GROUP BY module_type"
-    );
+    ));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $mt = (string) $r['module_type'];
@@ -972,18 +973,18 @@ function evDashboardCounts($conn = null)
             $out['total'] += $c;
         }
     }
-    $r2 = $conn->query(
+    $r2 = $conn->query(unitScopeSql(
         "SELECT COUNT(*) AS c FROM ev_ticket
          WHERE is_deleted = 0 AND status NOT IN ('Closed','Rejected','Withdrawn','Verified','Resolved')"
-    );
+    ));
     if ($r2 && ($x = $r2->fetch_assoc())) {
         $out['open'] = (int) $x['c'];
     }
-    $r3 = $conn->query(
+    $r3 = $conn->query(unitScopeSql(
         "SELECT COUNT(*) AS c FROM ev_ticket
          WHERE is_deleted = 0 AND (priority = 'Critical' OR priority = 'High')
            AND status NOT IN ('Closed','Verified')"
-    );
+    ));
     if ($r3 && ($x = $r3->fetch_assoc())) {
         $out['critical'] = (int) $x['c'];
     }
@@ -1248,7 +1249,7 @@ function fetchUnreadEvNotifications($userId, $limit = 12)
     $conn = getDBConnection();
     ensureEmployeeVoiceTables($conn);
     $limit = max(1, min(30, (int) $limit));
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT id, ticket_id, event_type, title, body, created_at,
                 DATE(created_at) AS notify_date
          FROM ev_notifications
@@ -1256,7 +1257,7 @@ function fetchUnreadEvNotifications($userId, $limit = 12)
            AND read_at IS NULL
          ORDER BY created_at DESC, id DESC
          LIMIT " . $limit
-    );
+    ));
     $st->bind_param('i', $userId);
     $st->execute();
     $res = $st->get_result();
@@ -1319,13 +1320,13 @@ function getEvNotificationById($id, $userId = 0)
     $conn = getDBConnection();
     ensureEmployeeVoiceTables($conn);
     if ($userId > 0) {
-        $st = $conn->prepare(
+        $st = $conn->prepare(unitScopeSql(
             'SELECT * FROM ev_notifications WHERE id = ? AND user_id = ? LIMIT 1'
-        );
+        ));
         $uid = (int) $userId;
         $st->bind_param('ii', $id, $uid);
     } else {
-        $st = $conn->prepare('SELECT * FROM ev_notifications WHERE id = ? LIMIT 1');
+        $st = $conn->prepare(unitScopeSql('SELECT * FROM ev_notifications WHERE id = ? LIMIT 1'));
         $st->bind_param('i', $id);
     }
     $st->execute();

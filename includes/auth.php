@@ -30,6 +30,8 @@ function requireLogin()
         header('Location: ' . app_url('index.php'));
         exit;
     }
+    require_once __DIR__ . '/unit_scope.php';
+    unitScopeGuardRequest();
 }
 
 /**
@@ -123,6 +125,10 @@ function usesEmployeePortal()
     if ($staffRoleCode === 'HR_ROLE' || $staffRoleCode === 'ADMIN_RIGHTS') {
         return false;
     }
+    require_once __DIR__ . '/unit_scope.php';
+    if (unitScopeActive()) {
+        return false;
+    }
     return isEmployee();
 }
 
@@ -131,7 +137,8 @@ function usesEmployeePortal()
  */
 function getUserName()
 {
-    return isset($_SESSION['full_name']) ? $_SESSION['full_name'] : 'User';
+    require_once __DIR__ . '/text_case.php';
+    return isset($_SESSION['full_name']) ? formatPersonName($_SESSION['full_name']) : 'User';
 }
 
 /**

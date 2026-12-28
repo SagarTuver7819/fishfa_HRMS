@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/attendance_helper.php';
@@ -49,17 +50,17 @@ $from = 'FROM attendance_day_status a
          INNER JOIN employees e ON e.id = a.employee_id
          LEFT JOIN departments d ON d.id = e.department_id';
 
-$total = (int) $conn->query('SELECT COUNT(*) AS c FROM attendance_day_status')->fetch_assoc()['c'];
+$total = (int) $conn->query(unitScopeSql('SELECT COUNT(*) AS c FROM attendance_day_status'))->fetch_assoc()['c'];
 
 $countSql = "SELECT COUNT(*) AS c {$from} WHERE {$where}";
 if ($params) {
-    $st = $conn->prepare($countSql);
+    $st = $conn->prepare(unitScopeSql($countSql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $filtered = (int) $st->get_result()->fetch_assoc()['c'];
     $st->close();
 } else {
-    $filtered = (int) $conn->query($countSql)->fetch_assoc()['c'];
+    $filtered = (int) $conn->query(unitScopeSql($countSql))->fetch_assoc()['c'];
 }
 
 $sql = "SELECT a.attendance_date, a.punch_in, a.punch_out, a.day_status, a.working_minutes, a.source,
@@ -71,7 +72,7 @@ $types2 = $types . 'ii';
 $params2 = $params;
 $params2[] = $start;
 $params2[] = $length;
-$st = $conn->prepare($sql);
+$st = $conn->prepare(unitScopeSql($sql));
 $st->bind_param($types2, ...$params2);
 $st->execute();
 $res = $st->get_result();

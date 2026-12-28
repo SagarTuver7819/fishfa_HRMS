@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/employee_helper.php';
 require_once __DIR__ . '/payroll_helper.php';
 
@@ -356,7 +357,7 @@ function attendanceFindEmployee($conn, array $row)
     $name = trim((string) ($row['employee_name'] ?? ''));
 
     if ($code !== '') {
-        $stmt = $conn->prepare("SELECT id, employee_code, employee_name, department_id, week_off_day, pay_type FROM employees WHERE status = 1 AND employee_code = ? LIMIT 1");
+        $stmt = $conn->prepare(unitScopeSql("SELECT id, employee_code, employee_name, department_id, week_off_day, pay_type FROM employees WHERE status = 1 AND employee_code = ? LIMIT 1"));
         $stmt->bind_param('s', $code);
         $stmt->execute();
         $emp = $stmt->get_result()->fetch_assoc();
@@ -366,7 +367,7 @@ function attendanceFindEmployee($conn, array $row)
         }
     }
     if ($bio !== '') {
-        $stmt = $conn->prepare("SELECT id, employee_code, employee_name, department_id, week_off_day, pay_type FROM employees WHERE status = 1 AND biometric_user_id = ? LIMIT 1");
+        $stmt = $conn->prepare(unitScopeSql("SELECT id, employee_code, employee_name, department_id, week_off_day, pay_type FROM employees WHERE status = 1 AND biometric_user_id = ? LIMIT 1"));
         $stmt->bind_param('s', $bio);
         $stmt->execute();
         $emp = $stmt->get_result()->fetch_assoc();
@@ -376,7 +377,7 @@ function attendanceFindEmployee($conn, array $row)
         }
     }
     if ($name !== '') {
-        $stmt = $conn->prepare("SELECT id, employee_code, employee_name, department_id, week_off_day, pay_type FROM employees WHERE status = 1 AND employee_name = ? LIMIT 2");
+        $stmt = $conn->prepare(unitScopeSql("SELECT id, employee_code, employee_name, department_id, week_off_day, pay_type FROM employees WHERE status = 1 AND employee_name = ? LIMIT 2"));
         $stmt->bind_param('s', $name);
         $stmt->execute();
         $res = $stmt->get_result();
@@ -461,10 +462,10 @@ function attendanceRebuildDayStatus($conn, $employeeId, $month, $year)
     $to = sprintf('%04d-%02d-%02d', $year, $month, $monthDays);
 
     $emp = null;
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT id, week_off_day, date_of_joining, date_of_exit, department_id, shift_type, shift_time
          FROM employees WHERE id = ? LIMIT 1'
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $emp = $st->get_result()->fetch_assoc();
@@ -510,12 +511,12 @@ function attendanceRebuildDayStatus($conn, $employeeId, $month, $year)
     $plRemain = attendanceFlexPlRemaining($conn, $employeeId, $year, $month);
 
     $punchesByDate = [];
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT attendance_date, punch_time, punch_type
          FROM attendance_punches
          WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
          ORDER BY attendance_date ASC, punch_time ASC"
-    );
+    ));
     $st->bind_param('iss', $employeeId, $from, $to);
     $st->execute();
     $res = $st->get_result();
@@ -527,14 +528,14 @@ function attendanceRebuildDayStatus($conn, $employeeId, $month, $year)
 
     // Preserve approved leave days (DL / PL / etc.) — biometric often missing on Duty Leave
     $leaveProtected = [];
-    $lp = $conn->prepare(
+    $lp = $conn->prepare(unitScopeSql(
         "SELECT attendance_date, day_status, punch_in, punch_out, working_minutes, remarks
          FROM attendance_day_status
          WHERE employee_id = ?
            AND attendance_date BETWEEN ? AND ?
            AND source = 'leave'
            AND day_status IN ('Leave', 'Half Day')"
-    );
+    ));
     $lp->bind_param('iss', $employeeId, $from, $to);
     $lp->execute();
     $lpRes = $lp->get_result();
@@ -863,7 +864,7 @@ function attendanceSyncSalaryDiary($conn, $employeeId, $month, $year, array $sum
 
     // Preserve leave / loan / advance / arrears if diary already exists (unless attendance supplied leave days)
     $existing = null;
-    $st = $conn->prepare('SELECT * FROM salary_diary WHERE employee_id = ? AND month_no = ? AND year_no = ? LIMIT 1');
+    $st = $conn->prepare(unitScopeSql('SELECT * FROM salary_diary WHERE employee_id = ? AND month_no = ? AND year_no = ? LIMIT 1'));
     $st->bind_param('iii', $employeeId, $month, $year);
     $st->execute();
     $existing = $st->get_result()->fetch_assoc();
@@ -959,9 +960,9 @@ function ensurePayrollDiaryFromAttendance($employeeId, $month, $year, $conn = nu
     $from = sprintf('%04d-%02d-01', $year, $month);
     $to = date('Y-m-t', strtotime($from));
 
-    $chk = $conn->prepare(
+    $chk = $conn->prepare(unitScopeSql(
         "SELECT COUNT(*) AS c FROM attendance_day_status WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-    );
+    ));
     $chk->bind_param('iss', $employeeId, $from, $to);
     $chk->execute();
     $dayCount = (int) ($chk->get_result()->fetch_assoc()['c'] ?? 0);
@@ -969,9 +970,9 @@ function ensurePayrollDiaryFromAttendance($employeeId, $month, $year, $conn = nu
 
     if ($dayCount <= 0) {
         // Rebuild from punches if any
-        $pchk = $conn->prepare(
+        $pchk = $conn->prepare(unitScopeSql(
             "SELECT COUNT(*) AS c FROM attendance_punches WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-        );
+        ));
         $pchk->bind_param('iss', $employeeId, $from, $to);
         $pchk->execute();
         $punchCount = (int) ($pchk->get_result()->fetch_assoc()['c'] ?? 0);
@@ -991,7 +992,7 @@ function ensurePayrollDiaryFromAttendance($employeeId, $month, $year, $conn = nu
 
     $joinDate = '';
     $exitDate = '';
-    $est = $conn->prepare('SELECT date_of_joining, date_of_exit FROM employees WHERE id = ? LIMIT 1');
+    $est = $conn->prepare(unitScopeSql('SELECT date_of_joining, date_of_exit FROM employees WHERE id = ? LIMIT 1'));
     $est->bind_param('i', $employeeId);
     $est->execute();
     $erow = $est->get_result()->fetch_assoc();
@@ -1005,11 +1006,11 @@ function ensurePayrollDiaryFromAttendance($employeeId, $month, $year, $conn = nu
         }
     }
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT attendance_date, day_status, remarks, working_minutes, punch_in, punch_out
          FROM attendance_day_status
          WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-    );
+    ));
     $st->bind_param('iss', $employeeId, $from, $to);
     $st->execute();
     $res = $st->get_result();
@@ -1032,7 +1033,7 @@ function ensurePayrollDiaryFromAttendance($employeeId, $month, $year, $conn = nu
         'date_of_exit' => $exitDate !== '' ? $exitDate : null,
         'department_id' => 0,
     ];
-    $est2 = $conn->prepare('SELECT week_off_day, date_of_joining, date_of_exit, department_id FROM employees WHERE id = ? LIMIT 1');
+    $est2 = $conn->prepare(unitScopeSql('SELECT week_off_day, date_of_joining, date_of_exit, department_id FROM employees WHERE id = ? LIMIT 1'));
     $est2->bind_param('i', $employeeId);
     $est2->execute();
     $erow2 = $est2->get_result()->fetch_assoc();
@@ -1187,22 +1188,22 @@ function getAttendanceMonthlyReport($conn, $month, $year, $deptId = 0, $employee
             WHERE {$where}
             ORDER BY d.department_name ASC, e.employee_code ASC";
     if ($params) {
-        $st = $conn->prepare($sql);
+        $st = $conn->prepare(unitScopeSql($sql));
         $st->bind_param($types, ...$params);
         $st->execute();
         $emps = $st->get_result()->fetch_all(MYSQLI_ASSOC);
         $st->close();
     } else {
-        $emps = $conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+        $emps = $conn->query(unitScopeSql($sql))->fetch_all(MYSQLI_ASSOC);
     }
 
     $rows = [];
     foreach ($emps as $emp) {
         $eid = (int) $emp['id'];
         // Ensure day status exists if punches exist
-        $chk = $conn->prepare(
+        $chk = $conn->prepare(unitScopeSql(
             "SELECT COUNT(*) AS c FROM attendance_punches WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-        );
+        ));
         $chk->bind_param('iss', $eid, $from, $to);
         $chk->execute();
         $hasPunches = (int) ($chk->get_result()->fetch_assoc()['c'] ?? 0);
@@ -1211,12 +1212,12 @@ function getAttendanceMonthlyReport($conn, $month, $year, $deptId = 0, $employee
             attendanceRebuildDayStatus($conn, $eid, $month, $year);
         }
 
-        $st = $conn->prepare(
+        $st = $conn->prepare(unitScopeSql(
             "SELECT day_status, COUNT(*) AS c, COALESCE(SUM(working_minutes),0) AS mins
              FROM attendance_day_status
              WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?
              GROUP BY day_status"
-        );
+        ));
         $st->bind_param('iss', $eid, $from, $to);
         $st->execute();
         $res = $st->get_result();
@@ -1724,13 +1725,13 @@ function getAttendanceExcelMonthGrid($month, $year, $deptId = 0, $employeeId = 0
             ORDER BY d.department_name ASC, e.employee_code ASC, e.employee_name ASC";
 
     if ($types !== '') {
-        $st = $conn->prepare($sql);
+        $st = $conn->prepare(unitScopeSql($sql));
         $st->bind_param($types, ...$params);
         $st->execute();
         $employees = $st->get_result()->fetch_all(MYSQLI_ASSOC);
         $st->close();
     } else {
-        $employees = $conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+        $employees = $conn->query(unitScopeSql($sql))->fetch_all(MYSQLI_ASSOC);
     }
 
     $dayMap = [];
@@ -1739,12 +1740,12 @@ function getAttendanceExcelMonthGrid($month, $year, $deptId = 0, $employeeId = 0
             return (int) $e['id'];
         }, $employees);
         $idList = implode(',', $ids);
-        $res = $conn->query(
+        $res = $conn->query(unitScopeSql(
             "SELECT employee_id, attendance_date, day_status, punch_in, punch_out, remarks, working_minutes
              FROM attendance_day_status
              WHERE attendance_date BETWEEN '{$conn->real_escape_string($from)}' AND '{$conn->real_escape_string($to)}'
                AND employee_id IN ({$idList})"
-        );
+        ));
         if ($res) {
             while ($r = $res->fetch_assoc()) {
                 $dayMap[(int) $r['employee_id']][$r['attendance_date']] = $r;
@@ -2481,7 +2482,7 @@ function attendanceLatePunchReport($year, $month, $deptId = 0, $employeeId = 0, 
     }
     $sql .= ' ORDER BY d.department_name ASC, e.employee_code ASC, a.attendance_date ASC';
 
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare(unitScopeSql($sql));
     $stmt->bind_param($types, ...$params);
     $stmt->execute();
     $res = $stmt->get_result();

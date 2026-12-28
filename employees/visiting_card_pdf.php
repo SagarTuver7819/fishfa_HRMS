@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -43,7 +44,7 @@ $sql .= ' ORDER BY d.department_name ASC, e.employee_code ASC';
 
 $rows = [];
 if ($types !== '') {
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     $st->bind_param($types, ...$params);
     $st->execute();
     $res = $st->get_result();
@@ -52,7 +53,7 @@ if ($types !== '') {
     }
     $st->close();
 } else {
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;
@@ -210,7 +211,7 @@ function vc_email(array $e)
         .vc-pair { margin-bottom: 30px; page-break-inside: avoid; }
         .vc-pair-label {
             font-size: 12px; font-weight: 800; color: var(--muted);
-            margin: 0 0 10px; letter-spacing: .04em; text-transform: uppercase;
+            margin: 0 0 10px; letter-spacing: .04em;
         }
         .vc-sides { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
         .side-tag {
@@ -312,7 +313,6 @@ function vc_email(array $e)
             font-weight: 900;
             line-height: 1.12;
             color: #111;
-            text-transform: uppercase;
             letter-spacing: .03em;
         }
         .vc-card.back .role {

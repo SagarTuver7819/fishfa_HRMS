@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -87,7 +88,7 @@ $sql = "SELECT e.id, e.employee_code, e.employee_name, e.designation, e.photo_fi
             END,
             e.employee_name ASC
         LIMIT 12";
-$st = $conn->prepare($sql);
+$st = $conn->prepare(unitScopeSql($sql));
 $st->bind_param('ssssss', $like, $like, $like, $q, $q, $q);
 $st->execute();
 $res = $st->get_result();

@@ -242,7 +242,8 @@ if (!function_exists('navRemember')) {
         // 4) Employee portal home when fallback employee / is employee without staff
         if ($fallback === 'employee' || ($fallback === 'hr' && function_exists('isEmployee') && isEmployee() && function_exists('isStaffUser') && !isStaffUser())) {
             // Office staff / employees → home; HR/Admin → hr if that's fallback
-            if (function_exists('isEmployee') && isEmployee() && !(function_exists('isAdmin') && isAdmin()) && !(function_exists('isHR') && isHR())) {
+            if (function_exists('isEmployee') && isEmployee() && !(function_exists('isAdmin') && isAdmin()) && !(function_exists('isHR') && isHR())
+                && !(function_exists('unitScopeActive') && unitScopeActive())) {
                 $built = navBuildFromKey('employee');
                 if ($built) {
                     return $built;

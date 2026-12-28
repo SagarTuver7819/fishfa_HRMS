@@ -114,6 +114,7 @@ if ($department) {
                     <div class="module-label">Dept. Employees Report</div>
                     <div class="module-meta">List + Excel download</div>
                 </a>
+                <?php if (unitScopeCanWrite('attendance', 'edit')): ?>
                 <a href="<?php echo app_url('attendance/manual.php?department_id=' . (int) $department['id'] . '&show=1&from=modules'); ?>" class="module-card">
                     <div class="module-icon" style="background-color: #0EA5E9;">
                         <i class="fa-solid fa-pen-to-square"></i>
@@ -121,6 +122,7 @@ if ($department) {
                     <div class="module-label">Manual Attendance</div>
                     <div class="module-meta">Department wise In / Out · Shift time</div>
                 </a>
+                <?php endif; ?>
                 <a href="<?php echo app_url('attendance/report.php?show=1&department_id=' . (int) $department['id'] . '&from=modules'); ?>" class="module-card">
                     <div class="module-icon" style="background-color: #0F766E;">
                         <i class="fa-solid fa-user-check"></i>
@@ -135,6 +137,7 @@ if ($department) {
                     <div class="module-label">Salary Structure</div>
                     <div class="module-meta">Set employee salary · PF / PT norms</div>
                 </a>
+                <?php if (unitScopeCanWrite('payroll', 'edit')): ?>
                 <a href="<?php echo app_url('payroll/jobwork.php?department_id=' . (int) $department['id'] . '&from=modules'); ?>" class="module-card">
                     <div class="module-icon" style="background-color: #E67E22;">
                         <i class="fa-solid fa-gears"></i>
@@ -142,6 +145,8 @@ if ($department) {
                     <div class="module-label">Jobwork Entry</div>
                     <div class="module-meta">Manual + Ops Rate List · Qty × Rate</div>
                 </a>
+                <?php endif; ?>
+                <?php if (unitScopeCanWrite('payroll', 'add')): ?>
                 <a href="<?php echo app_url('payroll/generate.php?department_id=' . (int) $department['id'] . '&from=modules'); ?>" class="module-card">
                     <div class="module-icon" style="background-color: #16A085;">
                         <i class="fa-solid fa-indian-rupee-sign"></i>
@@ -149,6 +154,7 @@ if ($department) {
                     <div class="module-label">Generate Salary</div>
                     <div class="module-meta">Diary / Jobwork + days split</div>
                 </a>
+                <?php endif; ?>
                 <a href="<?php echo app_url('payroll/register.php?department_id=' . (int) $department['id'] . '&from=modules'); ?>" class="module-card">
                     <div class="module-icon" style="background-color: #1e3a5f;">
                         <i class="fa-solid fa-table"></i>

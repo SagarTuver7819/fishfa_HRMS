@@ -36,12 +36,16 @@ if (function_exists('navRemember')) {
             <i class="fa-solid fa-arrow-left"></i> <?php echo htmlspecialchars($navBack['label']); ?>
         </a>
         <div class="toolbar-actions">
+            <?php if (unitScopeCanWrite('attendance', 'edit')): ?>
             <a href="<?php echo app_url('attendance/manual.php?show=1&from=attendance'); ?>" class="btn-primary">
                 <i class="fa-solid fa-pen-to-square"></i> Manual Entry (All)
             </a>
+            <?php endif; ?>
+            <?php if (unitScopeCanWrite('attendance', 'add')): ?>
             <a href="<?php echo app_url('attendance/import.php?from=attendance'); ?>" class="btn-secondary">
                 <i class="fa-solid fa-file-import"></i> Import Attendance
             </a>
+            <?php endif; ?>
             <a href="<?php echo app_url('attendance/report.php?from=attendance'); ?>" class="btn-secondary">
                 <i class="fa-solid fa-chart-simple"></i> Attendance Report
             </a>

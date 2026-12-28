@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/unit_scope.php';
 /**
  * Employee Induction / Sales Training topics
  */
@@ -251,11 +252,11 @@ function getEmployeeTrainingStatus($employeeId, $trainingType, $conn = null)
         'updated_at' => null,
     ];
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         'SELECT employee_id, training_type, status, start_date, end_date, remarks, updated_by, updated_at
          FROM employee_training_status
          WHERE employee_id = ? AND training_type = ? LIMIT 1'
-    );
+    ));
     $st->bind_param('is', $employeeId, $trainingType);
     $st->execute();
     $res = $st->get_result();
@@ -284,11 +285,11 @@ function getEmployeeTrainingStatusMap(array $employeeIds, $conn = null)
     }
     ensureEmployeeTrainingTables($conn);
     $in = implode(',', $ids);
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT employee_id, training_type, status, start_date, end_date, remarks, updated_by, updated_at
          FROM employee_training_status
          WHERE employee_id IN ({$in})"
-    );
+    ));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $eid = (int) $r['employee_id'];

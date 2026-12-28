@@ -160,6 +160,8 @@ try {
         ? dbSyncCount($conn, 'SELECT COUNT(*) AS c FROM roles WHERE see_all_companies = 1 AND status = 1')
         : 0;
     $log[] = 'All Companies role ready. Roles that see both companies: ' . $seeAllRolesReady . '.';
+    $log[] = 'Unit-scoped roles ready (roles.own_unit_only). Assign logins from Roles > Assign Role & Login.';
+    $log[] = 'Person names in Title Case. Updated values: ' . normalizeStoredPersonNames($conn, true) . '.';
 
     // Re-apply multi-company after users table is fully ready
     ensureCompaniesSchema($conn, true);
@@ -280,6 +282,8 @@ try {
         'employees.company_id' => dbSyncHasColumn($conn, 'employees', 'company_id'),
         'employees.unit_branch_id' => dbSyncHasColumn($conn, 'employees', 'unit_branch_id'),
         'employees.category_id' => dbSyncHasColumn($conn, 'employees', 'category_id'),
+        'employees.decided_salary' => dbSyncHasColumn($conn, 'employees', 'decided_salary'),
+        'employee_salary_history table' => dbSyncHasTable($conn, 'employee_salary_history'),
         'departments.company_id' => dbSyncHasColumn($conn, 'departments', 'company_id'),
         'designations.company_id' => dbSyncHasColumn($conn, 'designations', 'company_id'),
         'shifts.company_id' => dbSyncHasColumn($conn, 'shifts', 'company_id'),

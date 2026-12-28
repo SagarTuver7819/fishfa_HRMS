@@ -8,6 +8,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/employee_helper.php';
 require_once __DIR__ . '/attendance_helper.php';
 require_once __DIR__ . '/leave_helper.php';
@@ -152,14 +153,14 @@ function coffAvailableBalance($conn, $employeeId)
     ensureCoffTables($conn);
     coffExpireOverdue($conn, (int) $employeeId);
     $employeeId = (int) $employeeId;
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT COALESCE(SUM(credit_days - used_days), 0) AS bal
          FROM coff_credits
          WHERE employee_id = ?
            AND status IN ('Open','Partial')
            AND expires_at >= CURDATE()
            AND (credit_days - used_days) > 0.001"
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();
@@ -210,7 +211,7 @@ function coffEarnFromWorkDay($conn, $employeeId, $workDate, $sourceType, $minute
     $remark = 'Worked on ' . $sourceType . ' · ' . round($minutes / 60, 2) . ' hrs → ' . $credit . ' day';
 
     // If already credited, update minutes/credit if still unused (Open)
-    $chk = $conn->prepare('SELECT id, used_days, status FROM coff_credits WHERE employee_id = ? AND work_date = ? LIMIT 1');
+    $chk = $conn->prepare(unitScopeSql('SELECT id, used_days, status FROM coff_credits WHERE employee_id = ? AND work_date = ? LIMIT 1'));
     $chk->bind_param('is', $employeeId, $workDate);
     $chk->execute();
     $exist = $chk->get_result()->fetch_assoc();
@@ -309,11 +310,11 @@ function coffSyncFromAttendanceMonth($conn, $employeeId, $month, $year)
     $to = sprintf('%04d-%02d-%02d', $year, $month, $monthDays);
 
     $daysMap = [];
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT attendance_date, day_status, punch_in, punch_out, working_minutes
          FROM attendance_day_status
          WHERE employee_id = ? AND attendance_date BETWEEN ? AND ?"
-    );
+    ));
     $st->bind_param('iss', $employeeId, $from, $to);
     $st->execute();
     $res = $st->get_result();
@@ -416,7 +417,7 @@ function coffConsumeForLeave($conn, $employeeId, $leaveRequestId, $daysNeeded, $
         throw new RuntimeException('Insufficient C-Off balance. Available: ' . $avail . ' day(s).');
     }
 
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT id, credit_days, used_days
          FROM coff_credits
          WHERE employee_id = ?
@@ -424,7 +425,7 @@ function coffConsumeForLeave($conn, $employeeId, $leaveRequestId, $daysNeeded, $
            AND expires_at >= CURDATE()
            AND (credit_days - used_days) > 0.001
          ORDER BY expires_at ASC, work_date ASC, id ASC"
-    );
+    ));
     $st->bind_param('i', $employeeId);
     $st->execute();
     $res = $st->get_result();
@@ -468,7 +469,7 @@ function coffRestoreForLeave($conn, $leaveRequestId)
 {
     ensureCoffTables($conn);
     $leaveRequestId = (int) $leaveRequestId;
-    $st = $conn->prepare('SELECT * FROM coff_usage WHERE leave_request_id = ?');
+    $st = $conn->prepare(unitScopeSql('SELECT * FROM coff_usage WHERE leave_request_id = ?'));
     $st->bind_param('i', $leaveRequestId);
     $st->execute();
     $res = $st->get_result();
@@ -477,7 +478,7 @@ function coffRestoreForLeave($conn, $leaveRequestId)
         $cid = (int) $u['coff_credit_id'];
         $days = (float) $u['days_used'];
         $empIds[(int) $u['employee_id']] = true;
-        $g = $conn->prepare('SELECT credit_days, used_days, expires_at FROM coff_credits WHERE id = ? LIMIT 1');
+        $g = $conn->prepare(unitScopeSql('SELECT credit_days, used_days, expires_at FROM coff_credits WHERE id = ? LIMIT 1'));
         $g->bind_param('i', $cid);
         $g->execute();
         $c = $g->get_result()->fetch_assoc();
@@ -551,7 +552,7 @@ function coffFetchHistory($employeeId = 0, $fromDate = '', $toDate = '', $status
             WHERE ' . implode(' AND ', $where) . '
             ORDER BY c.work_date DESC, c.id DESC
             LIMIT 2000';
-    $st = $conn->prepare($sql);
+    $st = $conn->prepare(unitScopeSql($sql));
     if ($types !== '') {
         $st->bind_param($types, ...$params);
     }
@@ -603,7 +604,7 @@ function coffEmployeeReport($departmentId = 0, $conn = null)
               HAVING total_earned > 0 OR available > 0
               ORDER BY d.department_name ASC, e.employee_code ASC';
     $rows = [];
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $rows[] = $r;

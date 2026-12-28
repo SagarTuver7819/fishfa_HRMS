@@ -40,9 +40,11 @@ require_once __DIR__ . '/../includes/header.php';
             <i class="fa-solid fa-arrow-left"></i> Back to Circulars
         </a>
         <div class="toolbar-actions" style="display:flex;gap:8px;flex-wrap:wrap;">
+            <?php if (unitScopeCanWrite('circulars', 'edit')): ?>
             <a href="<?php echo app_url('circulars/edit.php?id=' . $id); ?>" class="btn-secondary">
                 <i class="fa-solid fa-pen"></i> Edit
             </a>
+            <?php endif; ?>
             <?php if ($hasPdf): ?>
                 <a class="btn-secondary" href="<?php echo htmlspecialchars($pdfUrl); ?>" target="_blank">
                     <i class="fa-solid fa-up-right-from-square"></i> Open PDF

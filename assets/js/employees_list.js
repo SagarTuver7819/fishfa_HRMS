@@ -22,9 +22,12 @@
     // Column indexes for non-orderable PDF/Action (dynamically configured for active vs exit lists)
     var actionCols = window.EMP_ACTION_COLS || (isAll ? [9, 10] : [8, 9]);
 
+    var applied = { company: '', department: '', designation: '' };
+
     var table = jQuery('#employeesTable').DataTable({
         processing: true,
         serverSide: true,
+        dom: 'lrtip',
         pageLength: 10,
         lengthMenu: [10, 25, 50, 100],
         order: [[1, 'desc']],
@@ -32,9 +35,9 @@
             url: window.EMP_AJAX_URL,
             type: 'POST',
             data: function (d) {
-                d.f_company = jQuery('#empFilterCompany').val() || '';
-                d.f_department = jQuery('#empFilterDept').val() || '';
-                d.f_designation = jQuery('#empFilterDesig').val() || '';
+                d.f_company = applied.company;
+                d.f_department = applied.department;
+                d.f_designation = applied.designation;
             }
         },
         columnDefs: [
@@ -88,17 +91,39 @@
         }
     }
 
-    jQuery('#empFilterCompany').on('change', function () {
-        syncDeptFilterByCompany();
-        table.draw();
+    function applyFilters() {
+        applied = {
+            company: jQuery('#empFilterCompany').val() || '',
+            department: jQuery('#empFilterDept').val() || '',
+            designation: jQuery('#empFilterDesig').val() || ''
+        };
+        var term = jQuery.trim(jQuery('#empFilterSearch').val() || '');
+        var count = [term, applied.company, applied.department, applied.designation].filter(Boolean).length;
+        jQuery('#empFilterCount').text(count).prop('hidden', count === 0);
+        table.search(term).draw();
+    }
+
+    jQuery('#empFilterToggle').on('click', function () {
+        var $form = jQuery('#empFilterForm');
+        var open = $form.prop('hidden');
+        $form.prop('hidden', !open);
+        jQuery(this).attr('aria-expanded', open ? 'true' : 'false').toggleClass('is-open', open);
+        if (open) {
+            jQuery('#empFilterSearch').trigger('focus');
+        }
     });
-    jQuery('#empFilterDept, #empFilterDesig').on('change', function () {
-        table.draw();
-    });
+
+    jQuery('#empFilterCompany').on('change', syncDeptFilterByCompany);
     syncDeptFilterByCompany();
+    jQuery('#empFilterForm').on('submit', function (e) {
+        e.preventDefault();
+        applyFilters();
+    });
     jQuery('#empFilterClear').on('click', function () {
         jQuery('#empFilterCompany, #empFilterDept, #empFilterDesig').val('').trigger('change.select2');
-        table.search('').draw();
+        jQuery('#empFilterSearch').val('');
+        syncDeptFilterByCompany();
+        applyFilters();
     });
 
     jQuery('#employeesTable tbody').on('click', 'tr.emp-row', function (e) {

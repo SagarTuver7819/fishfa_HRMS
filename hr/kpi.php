@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -39,13 +40,13 @@ $departments = getActiveMasterRows('departments', 'sort_order ASC, department_na
 
 $activeEmp = 0;
 if ($deptId > 0) {
-    $st = $conn->prepare('SELECT COUNT(*) AS c FROM employees WHERE status = 1 AND department_id = ?');
+    $st = $conn->prepare(unitScopeSql('SELECT COUNT(*) AS c FROM employees WHERE status = 1 AND department_id = ?'));
     $st->bind_param('i', $deptId);
     $st->execute();
     $activeEmp = (int) ($st->get_result()->fetch_assoc()['c'] ?? 0);
     $st->close();
 } else {
-    $r = $conn->query('SELECT COUNT(*) AS c FROM employees WHERE status = 1');
+    $r = $conn->query(unitScopeSql('SELECT COUNT(*) AS c FROM employees WHERE status = 1'));
     $activeEmp = $r ? (int) ($r->fetch_assoc()['c'] ?? 0) : 0;
 }
 $pendingDate = max(0, $activeEmp - $countDate);

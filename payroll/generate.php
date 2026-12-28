@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
 require_once __DIR__ . '/../includes/payroll_helper.php';
@@ -28,14 +29,14 @@ ensurePayrollTables();
 $conn = getDBConnection();
 ensureEmployeesTable($conn);
 
-$stmt = $conn->prepare(
+$stmt = $conn->prepare(unitScopeSql(
     "SELECT e.*, p.net_salary, p.earnings, p.deductions, p.generated_from, p.pay_type AS slip_pay
      FROM employees e
      LEFT JOIN salary_payslips p
        ON p.employee_id = e.id AND p.month_no = ? AND p.year_no = ?
      WHERE e.status = 1 AND e.department_id = ?
      ORDER BY e.employee_code ASC"
-);
+));
 $stmt->bind_param('iii', $month, $year, $deptId);
 $stmt->execute();
 $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);

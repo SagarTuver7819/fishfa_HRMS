@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/unit_scope.php';
 
 function contractorOperations()
 {
@@ -298,11 +299,11 @@ function getContractorEmployeeById($id)
     $conn = getDBConnection();
     ensureEmployeesTable($conn);
     $id = (int) $id;
-    $stmt = $conn->prepare("SELECT e.*, d.department_name
+    $stmt = $conn->prepare(unitScopeSql("SELECT e.*, d.department_name
         FROM employees e
         LEFT JOIN departments d ON d.id = e.department_id
         WHERE e.id = ? AND e.status = 1 AND e.pay_type = 'Jobwork'
-        LIMIT 1");
+        LIMIT 1"));
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();
@@ -327,7 +328,7 @@ function getActiveContractorEmployees($conn = null)
             FROM employees e
             WHERE " . contractorJobworkWhere() . "
             ORDER BY e.employee_code ASC, e.employee_name ASC";
-    $res = $conn->query($sql);
+    $res = $conn->query(unitScopeSql($sql));
     if ($res) {
         while ($row = $res->fetch_assoc()) {
             $rows[] = $row;
@@ -543,10 +544,10 @@ function getContractorSheetById($id, $conn = null)
         $closeAfter = true;
     }
     $id = (int) $id;
-    $stmt = $conn->prepare('SELECT s.*, e.employee_code, e.employee_name AS full_name, e.employee_name
+    $stmt = $conn->prepare(unitScopeSql('SELECT s.*, e.employee_code, e.employee_name AS full_name, e.employee_name
         FROM contractor_operation_sheets s
         INNER JOIN employees e ON e.id = s.employee_id
-        WHERE s.id = ? AND s.status = 1 LIMIT 1');
+        WHERE s.id = ? AND s.status = 1 LIMIT 1'));
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $sheet = $stmt->get_result()->fetch_assoc();

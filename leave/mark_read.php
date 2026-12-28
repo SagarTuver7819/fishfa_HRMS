@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/leave_helper.php';
@@ -22,13 +23,13 @@ $empDeptId = 0;
 if (!$all && $id > 0) {
     $conn = getDBConnection();
     ensureLeaveTables($conn);
-    $st = $conn->prepare(
+    $st = $conn->prepare(unitScopeSql(
         "SELECT n.event_type, n.leave_request_id, e.department_id
          FROM leave_notifications n
          LEFT JOIN employees e ON e.id = n.employee_id
          WHERE n.id = ? AND n.user_id = ?
          LIMIT 1"
-    );
+    ));
     $st->bind_param('ii', $id, $userId);
     $st->execute();
     $row = $st->get_result()->fetch_assoc();

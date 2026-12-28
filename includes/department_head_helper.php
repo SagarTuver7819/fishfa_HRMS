@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/permission_modules.php';
+require_once __DIR__ . '/unit_scope.php';
 
 function ensureDepartmentHeadTables($conn = null)
 {
@@ -432,7 +433,7 @@ function fetchEmployeeMatrixHeads()
               INNER JOIN employees e ON e.id = dh.employee_id AND e.status = 1
               WHERE dh.status = 1
               ORDER BY d.sort_order ASC, d.department_name ASC";
-    $res = $conn->query($sqlDh);
+    $res = $conn->query(unitScopeSql($sqlDh));
     if ($res) {
         while ($row = $res->fetch_assoc()) {
             $eid = (int) ($row['employee_id'] ?? 0);
@@ -462,7 +463,7 @@ function fetchEmployeeMatrixHeads()
                     END,
                     d.sort_order ASC,
                     e.employee_name ASC";
-    $res2 = $conn->query($sqlRole);
+    $res2 = $conn->query(unitScopeSql($sqlRole));
     if ($res2) {
         while ($row = $res2->fetch_assoc()) {
             $eid = (int) ($row['employee_id'] ?? 0);
@@ -585,6 +586,72 @@ function employeePortalPasswordFromName($employeeName)
         $first = ucfirst(strtolower($first));
     }
     return $first . '@123';
+}
+
+/**
+ * Employee's own given name, handling both "Surname Name Father" and "Name Father Surname".
+ */
+function employeeGivenName($employeeName, $fatherName = '')
+{
+    $split = static function ($v) {
+        $parts = preg_split('/[\s.]+/', strtolower(trim((string) $v)), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        return array_values(array_filter(array_map(static function ($p) {
+            return preg_replace('/[^a-z]/', '', $p);
+        }, $parts)));
+    };
+    $parts = $split($employeeName);
+    if (!$parts) {
+        return '';
+    }
+    $given = $parts[0];
+    $n = count($parts);
+    if ($n >= 3) {
+        $father = $split($fatherName);
+        $matchesFather = static function ($word) use ($father) {
+            foreach ($father as $f) {
+                if ($word === $f || (strlen($word) > 3 && strlen($f) > 3 && levenshtein($word, $f) <= 2)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        $last = $parts[$n - 1];
+        $mid = $parts[1];
+        $lastIsFather = $matchesFather($last);
+        $midIsFather = $matchesFather($mid);
+        if ($lastIsFather && !$midIsFather) {
+            // "Name Father Surname" can also end in a shared surname.
+            $sharedSurname = count($father) > 1 && $father[count($father) - 1] === $last && !in_array($parts[0], $father, true);
+            if (!$sharedSurname) {
+                $given = $mid;
+            }
+        } elseif (!$midIsFather && !$lastIsFather) {
+            $suffix = '/(bhai|kumar|sinh|singh|lal)$/';
+            if (preg_match($suffix, $last) && !preg_match('/(bhai|ben|kumar)$/', $parts[0])) {
+                $given = $mid;
+            }
+        }
+    }
+    if (strlen($given) > 7 && substr($given, -5) === 'kumar') {
+        $given = substr($given, 0, -5);
+    }
+    return ucfirst($given);
+}
+
+/**
+ * Unique login username from the employee's own name.
+ */
+function employeePortalUsernameFromName($employeeName, $fatherName = '', array $takenUsernames = [])
+{
+    $base = strtoupper(employeeGivenName($employeeName, $fatherName));
+    if ($base === '') {
+        return '';
+    }
+    $username = $base;
+    for ($i = 2; isset($takenUsernames[$username]); $i++) {
+        $username = $base . $i;
+    }
+    return $username;
 }
 
 /**

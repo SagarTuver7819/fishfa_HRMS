@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/permission_helper.php';
@@ -63,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delet
     $flash = 'Could not delete the entry.';
     if (hash_equals((string) $_SESSION['canteen_admin_token'], (string) ($_POST['token'] ?? ''))) {
         $gid = (int) ($_POST['guest_id'] ?? 0);
-        $chk = $conn->prepare('SELECT department_id FROM canteen_guest_orders WHERE id = ?');
+        $chk = $conn->prepare(unitScopeSql('SELECT department_id FROM canteen_guest_orders WHERE id = ?'));
         $chk->bind_param('i', $gid);
         $chk->execute();
         $gRow = $chk->get_result()->fetch_assoc();
@@ -1134,12 +1135,14 @@ require_once __DIR__ . '/../includes/header.php';
                                 <?php endforeach; ?>
                                 <td class="cm-time"><i class="fa-regular fa-clock"></i> <?php echo htmlspecialchars(date('d-m-Y h:i A', strtotime((string) $g['updated_at']))); ?></td>
                                 <td class="ctr">
+                                    <?php if (unitScopeCanWrite('employees', 'edit')): ?>
                                     <form method="POST" onsubmit="return confirm('Delete this <?php echo htmlspecialchars(strtolower($g['booking_type'])); ?> entry (<?php echo (int) $g['person_count']; ?> persons)?');" style="margin:0;">
                                         <input type="hidden" name="action" value="delete_guest">
                                         <input type="hidden" name="guest_id" value="<?php echo (int) $g['id']; ?>">
                                         <input type="hidden" name="token" value="<?php echo htmlspecialchars($_SESSION['canteen_admin_token']); ?>">
                                         <button type="submit" class="cm-del" title="Delete entry"><i class="fa-solid fa-trash-can"></i></button>
                                     </form>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

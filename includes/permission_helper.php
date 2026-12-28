@@ -70,8 +70,16 @@ function ensureRoleTables($conn = null)
              ADD COLUMN see_all_companies TINYINT(1) NOT NULL DEFAULT 0 AFTER status"
         );
     }
+    $colUnit = $conn->query("SHOW COLUMNS FROM roles LIKE 'own_unit_only'");
+    if ($colUnit && $colUnit->num_rows === 0) {
+        $conn->query(
+            "ALTER TABLE roles
+             ADD COLUMN own_unit_only TINYINT(1) NOT NULL DEFAULT 0 AFTER see_all_companies"
+        );
+    }
     ensureAllCompaniesRole($conn);
     ensureAdminRightsRole($conn);
+    ensureUnitRoles($conn);
 
     if ($closeAfter) {
         $conn->close();
@@ -227,6 +235,90 @@ function ensureAllCompaniesRole($conn)
     return $roleId;
 }
 
+/**
+ * Seed the default unit-scoped roles once.
+ * After that Admin manages them from Roles, and logins are assigned from Assign Role & Login.
+ */
+function ensureUnitRoles($conn)
+{
+    static $checked = false;
+    if ($checked || !$conn) {
+        return;
+    }
+    $checked = true;
+
+    $conn->query(
+        "CREATE TABLE IF NOT EXISTS app_data_migrations (
+            migration_key VARCHAR(60) NOT NULL PRIMARY KEY,
+            applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+    );
+    $idCol = $conn->query("SHOW COLUMNS FROM roles LIKE 'id'");
+    $idInfo = $idCol ? $idCol->fetch_assoc() : null;
+    if (!$idInfo || stripos((string) $idInfo['Extra'], 'auto_increment') === false) {
+        return;
+    }
+
+    // Repair a role saved without an id while a database import was still running.
+    $broken = $conn->query("SELECT id FROM roles WHERE id = 0 AND code IN ('UNIT_HR', 'UNIT_VIEWER') LIMIT 1");
+    if ($broken && $broken->num_rows > 0) {
+        $conn->query('DELETE FROM roles WHERE id = 0');
+        $conn->query('DELETE FROM role_permissions WHERE role_id = 0');
+        $conn->query("DELETE FROM app_data_migrations WHERE migration_key = 'unit_roles_seed_v1'");
+    }
+
+    $done = $conn->query("SELECT 1 FROM app_data_migrations WHERE migration_key = 'unit_roles_seed_v1'");
+    if ($done && $done->num_rows > 0) {
+        return;
+    }
+
+    $modules = ['employees', 'attendance', 'leave', 'payroll', 'circulars', 'policies', 'departments'];
+    // code => [name, description, modules with add + edit]
+    $roles = [
+        'UNIT_HR' => ['Unit HR', 'HR access limited to the unit assigned on the employee record.', ['employees', 'attendance', 'leave']],
+        'UNIT_VIEWER' => ['Unit Viewer', 'View-only access limited to the unit assigned on the employee record.', []],
+    ];
+
+    $find = $conn->prepare('SELECT id FROM roles WHERE code = ? LIMIT 1');
+    $ins = $conn->prepare(
+        'INSERT IGNORE INTO roles (name, code, description, status, see_all_companies, own_unit_only) VALUES (?, ?, ?, 1, 0, 1)'
+    );
+    $insPerm = $conn->prepare(
+        'INSERT INTO role_permissions
+            (role_id, module_key, department_id, can_view, can_add, can_edit, can_delete)
+         VALUES (?, ?, 0, 1, ?, ?, 0)'
+    );
+    $seeded = true;
+    foreach ($roles as $code => [$name, $desc, $writable]) {
+        $find->bind_param('s', $code);
+        $find->execute();
+        if ($find->get_result()->fetch_assoc()) {
+            continue;
+        }
+        $ins->bind_param('sss', $name, $code, $desc);
+        $ins->execute();
+        $roleId = (int) $ins->insert_id;
+        if ($roleId <= 0) {
+            $seeded = false;
+            continue;
+        }
+        foreach ($modules as $key) {
+            $write = in_array($key, $writable, true) ? 1 : 0;
+            $insPerm->bind_param('isii', $roleId, $key, $write, $write);
+            $insPerm->execute();
+        }
+    }
+    $find->close();
+    $ins->close();
+    $insPerm->close();
+
+    if (!$seeded) {
+        return;
+    }
+    $conn->query('DROP TABLE IF EXISTS unit_hr_setups');
+    $conn->query("INSERT IGNORE INTO app_data_migrations (migration_key) VALUES ('unit_roles_seed_v1')");
+}
+
 /* ── Roles CRUD helpers ── */
 
 function fetchRoles($activeOnly = false)
@@ -277,6 +369,10 @@ function saveRole(array $data, $id = 0)
     $description = trim((string) ($data['description'] ?? ''));
     $status = isset($data['status']) ? ((int) $data['status'] ? 1 : 0) : 1;
     $seeAll = !empty($data['see_all_companies']) ? 1 : 0;
+    $ownUnit = !empty($data['own_unit_only']) ? 1 : 0;
+    if ($ownUnit) {
+        $seeAll = 0;
+    }
 
     if ($name === '') {
         return ['ok' => false, 'error' => 'Role name is required.'];
@@ -301,9 +397,9 @@ function saveRole(array $data, $id = 0)
 
     if ($id > 0) {
         $stmt = $conn->prepare(
-            'UPDATE roles SET name = ?, code = ?, description = ?, status = ?, see_all_companies = ? WHERE id = ?'
+            'UPDATE roles SET name = ?, code = ?, description = ?, status = ?, see_all_companies = ?, own_unit_only = ? WHERE id = ?'
         );
-        $stmt->bind_param('sssiii', $name, $code, $description, $status, $seeAll, $id);
+        $stmt->bind_param('sssiiii', $name, $code, $description, $status, $seeAll, $ownUnit, $id);
         $ok = $stmt->execute();
         $stmt->close();
         $conn->close();
@@ -314,9 +410,9 @@ function saveRole(array $data, $id = 0)
     }
 
     $stmt = $conn->prepare(
-        'INSERT INTO roles (name, code, description, status, see_all_companies) VALUES (?, ?, ?, ?, ?)'
+        'INSERT INTO roles (name, code, description, status, see_all_companies, own_unit_only) VALUES (?, ?, ?, ?, ?, ?)'
     );
-    $stmt->bind_param('sssii', $name, $code, $description, $status, $seeAll);
+    $stmt->bind_param('sssiii', $name, $code, $description, $status, $seeAll, $ownUnit);
     $ok = $stmt->execute();
     $newId = (int) $stmt->insert_id;
     $stmt->close();
@@ -636,7 +732,7 @@ function requireAccess($module, $action = 'view', $departmentId = 0)
     }
     if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
         $dest = app_url('employee/dashboard.php');
-    } elseif (isAdmin() || (function_exists('isHR') && isHR())) {
+    } elseif (isAdmin() || (function_exists('isHR') && isHR()) || (function_exists('unitScopeActive') && unitScopeActive())) {
         $dest = app_url('hr/dashboard.php');
     } elseif (function_exists('isEmployee') && isEmployee()) {
         $dest = app_url('employee/dashboard.php');
@@ -784,7 +880,7 @@ function saveStaffUser(array $data, $id = 0)
     ensureRoleTables();
     $id = (int) $id;
     $username = forceDetailUpper($data['username'] ?? '');
-    $fullName = forceDetailUpper($data['full_name'] ?? '');
+    $fullName = formatPersonName($data['full_name'] ?? '');
     $password = (string) ($data['password'] ?? '');
     $role = strtolower(trim((string) ($data['role'] ?? 'hr')));
     if (!in_array($role, ['admin', 'hr'], true)) {
@@ -962,7 +1058,7 @@ function fetchEmployeesForRoleAssign($departmentId = 0)
     ensureRoleTables();
     $conn = getDBConnection();
     $departmentId = (int) $departmentId;
-    $sql = "SELECT e.id, e.employee_code, e.employee_name, e.department_id, d.department_name,
+    $sql = "SELECT e.id, e.employee_code, e.employee_name, e.father_husband_name, e.department_id, e.company_id, e.unit_branch_id, d.department_name,
                    u.id AS portal_user_id, u.username AS portal_username, u.custom_role_id, r.name AS role_name
             FROM employees e
             LEFT JOIN departments d ON d.id = e.department_id
@@ -994,10 +1090,12 @@ function fetchEmployeePortalAssignments($roleId = 0)
     $conn = getDBConnection();
     $roleId = (int) $roleId;
     $sql = "SELECT u.id, u.username, u.password, u.full_name, u.custom_role_id, u.employee_id, u.department_id, u.status,
-                   r.name AS role_name, e.employee_code, e.employee_name, d.department_name
+                   r.name AS role_name, r.own_unit_only, e.employee_code, e.employee_name, d.department_name,
+                   ub.name AS unit_name
             FROM users u
             LEFT JOIN roles r ON r.id = u.custom_role_id
             LEFT JOIN employees e ON e.id = u.employee_id
+            LEFT JOIN unit_branches ub ON ub.id = e.unit_branch_id
             LEFT JOIN departments d ON d.id = COALESCE(u.department_id, e.department_id)
             WHERE u.role = 'employee'";
     if ($roleId > 0) {
@@ -1024,7 +1122,8 @@ function getEmployeePortalUserById($id)
     ensureRoleTables();
     $conn = getDBConnection();
     $stmt = $conn->prepare(
-        "SELECT u.*, e.employee_code, e.employee_name, e.department_id AS emp_department_id, r.name AS role_name
+        "SELECT u.*, e.employee_code, e.employee_name, e.department_id AS emp_department_id,
+                e.unit_branch_id, e.company_id AS emp_company_id, r.name AS role_name
          FROM users u
          LEFT JOIN employees e ON e.id = u.employee_id
          LEFT JOIN roles r ON r.id = u.custom_role_id
@@ -1138,7 +1237,7 @@ function assignEmployeePortalLogin(array $data)
     if (!$emp || (int) ($emp['status'] ?? 0) !== 1) {
         return ['ok' => false, 'error' => 'Employee not found or inactive.'];
     }
-    $fullName = forceDetailUpper($emp['employee_name'] ?? '');
+    $fullName = formatPersonName($emp['employee_name'] ?? '');
     $departmentId = (int) ($emp['department_id'] ?? 0);
     $deptBind = $departmentId > 0 ? $departmentId : 0;
 

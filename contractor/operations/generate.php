@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../_bootstrap.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 require_once __DIR__ . '/../../includes/payroll_helper.php';
 require_once __DIR__ . '/../../includes/attendance_helper.php';
 require_once __DIR__ . '/../../includes/employee_helper.php';
@@ -63,7 +64,7 @@ $up->bind_param('i', $id);
 $up->execute();
 $up->close();
 
-$chk = $conn->prepare('SELECT id FROM contractor_salary WHERE sheet_id = ? LIMIT 1');
+$chk = $conn->prepare(unitScopeSql('SELECT id FROM contractor_salary WHERE sheet_id = ? LIMIT 1'));
 $chk->bind_param('i', $id);
 $chk->execute();
 $have = $chk->get_result()->fetch_assoc();

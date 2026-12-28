@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../_bootstrap.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . app_url('contractor/employment/index.php'));
@@ -40,7 +41,7 @@ ensureContractorTables($conn);
 ensureMasterTables($conn);
 $subDept = getSubDepartmentNameById($subDeptId, $deptId, $conn);
 
-$jw = $conn->prepare("SELECT id FROM employees WHERE id = ? AND status = 1 AND pay_type = 'Jobwork' LIMIT 1");
+$jw = $conn->prepare(unitScopeSql("SELECT id FROM employees WHERE id = ? AND status = 1 AND pay_type = 'Jobwork' LIMIT 1"));
 $jw->bind_param('i', $employeeId);
 $jw->execute();
 $jwOk = $jw->get_result()->fetch_assoc();

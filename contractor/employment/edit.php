@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../_bootstrap.php';
+require_once __DIR__ . '/../../includes/unit_scope.php';
 require_once __DIR__ . '/../../includes/master_helper.php';
 require_once __DIR__ . '/../../includes/employee_helper.php';
 
@@ -10,7 +11,7 @@ ensureContractorTables($conn);
 ensureMasterTables($conn);
 
 if ($id > 0) {
-    $stmt = $conn->prepare('SELECT * FROM contractor_employment WHERE id = ? AND status = 1 LIMIT 1');
+    $stmt = $conn->prepare(unitScopeSql('SELECT * FROM contractor_employment WHERE id = ? AND status = 1 LIMIT 1'));
     $stmt->bind_param('i', $id);
     $stmt->execute();
     $row = $stmt->get_result()->fetch_assoc();

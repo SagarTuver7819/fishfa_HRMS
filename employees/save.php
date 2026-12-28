@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -44,13 +45,13 @@ if ($payType !== 'Jobwork') {
 $empCode       = forceDetailUpper($_POST['employee_code'] ?? '');
 $biometricId   = forceDetailUpper($_POST['biometric_user_id'] ?? '');
 
-$employeeName  = forceDetailUpper($_POST['employee_name'] ?? '');
-$fatherName    = forceDetailUpper($_POST['father_husband_name'] ?? '');
+$employeeName  = formatPersonName($_POST['employee_name'] ?? '');
+$fatherName    = formatPersonName($_POST['father_husband_name'] ?? '');
 $permanentAddr = forceDetailUpper($_POST['permanent_address'] ?? '');
 $presentAddr   = forceDetailUpper($_POST['present_address'] ?? '');
 $mobile        = forceDetailUpper($_POST['mobile_number'] ?? '');
 $emergency     = forceDetailUpper($_POST['emergency_mobile'] ?? '');
-$emergencyName = forceDetailUpper($_POST['emergency_contact_name'] ?? '');
+$emergencyName = formatPersonName($_POST['emergency_contact_name'] ?? '');
 $emergencyRel  = forceDetailUpper($_POST['emergency_contact_relation'] ?? '');
 $officeEmail   = forceEmailLower($_POST['office_email'] ?? '');
 $officeMobile  = forceDetailUpper($_POST['office_mobile'] ?? '');
@@ -103,7 +104,7 @@ $bankAccountConfirm = forceDetailUpper($_POST['bank_account_number_confirm'] ?? 
 $ifsc          = forceDetailUpper($_POST['ifsc_code'] ?? '');
 $bankBranch    = forceDetailUpper($_POST['bank_branch_address'] ?? '');
 $salary        = trim($_POST['decided_salary'] ?? '');
-$reportingHead = forceDetailUpper($_POST['reporting_head'] ?? '');
+$reportingHead = formatReportingHead($_POST['reporting_head'] ?? '');
 $extraNote     = forceDetailUpper($_POST['extra_note'] ?? '');
 $weekOffDay    = trim($_POST['week_off_day'] ?? '');
 $weekOffBen    = ($_POST['week_off_benefits'] ?? 'No') === 'Yes' ? 'Yes' : 'No';
@@ -132,10 +133,38 @@ if ($shiftId > 0) {
     }
 }
 
-if ($reportingId > 0 && $reportingId !== $id) {
+$unitScope = unitScopeCurrent();
+if ($unitScope !== null && $unitScope['unit_id'] <= 0) {
+    die('No unit is assigned to your employee record. Contact Admin.');
+}
+if ($unitScope !== null && $id > 0) {
+    $currentEmp = getEmployeeById($id);
+    if ($currentEmp) {
+        // Keep a reporting head or contractor that sits outside this unit.
+        $oldReporter = trim((string) ($currentEmp['reporting_head'] ?? ''));
+        if ($oldReporter !== '' && $reportingId <= 0 && findReportingEmployeeId(getReportingEmployees($id), $oldReporter) <= 0) {
+            $reportingId = -1;
+            $reportingHead = $oldReporter;
+        }
+        $oldContractor = (int) ($currentEmp['main_contractor_id'] ?? 0);
+        if ($payType === 'Jobwork' && $mainContractorId <= 0 && $oldContractor > 0 && !unitScopeAllowsEmployee($oldContractor)) {
+            $mainContractorId = $oldContractor;
+        }
+    }
+}
+if ($unitScope !== null && $mainContractorId > 0 && !unitScopeAllowsEmployee($mainContractorId)
+    && !($id > 0 && !empty($currentEmp) && (int) ($currentEmp['main_contractor_id'] ?? 0) === $mainContractorId)) {
+    $mainContractorId = 0;
+}
+
+if ($reportingId === -1 && $unitScope !== null) {
+    // Preserved above.
+} elseif ($reportingId > 0 && $reportingId !== $id) {
     $reporter = getEmployeeById($reportingId);
     if ($reporter) {
         $reportingHead = trim(($reporter['employee_code'] ?? '') . ' — ' . ($reporter['employee_name'] ?? ''), " —");
+    } elseif ($unitScope !== null) {
+        $reportingHead = '';
     }
 } else {
     $reportingHead = '';
@@ -187,16 +216,16 @@ $oldCompanyId = 0;
 
 if ($id > 0) {
     if (seesAllCompanies()) {
-        $oldStmt = $conn->prepare(
+        $oldStmt = $conn->prepare(unitScopeSql(
             'SELECT aadhar_file, pan_file, photo_file, week_off_day, date_of_joining, company_id
              FROM employees WHERE id = ? LIMIT 1'
-        );
+        ));
         $oldStmt->bind_param('i', $id);
     } else {
-        $oldStmt = $conn->prepare(
+        $oldStmt = $conn->prepare(unitScopeSql(
             'SELECT aadhar_file, pan_file, photo_file, week_off_day, date_of_joining, company_id
              FROM employees WHERE id = ? AND company_id = ? LIMIT 1'
-        );
+        ));
         $oldStmt->bind_param('ii', $id, $sessionCompanyId);
     }
     $oldStmt->execute();
@@ -339,6 +368,10 @@ if (!$ok) {
     die('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
 }
 
+if ($unitScope !== null && $savedId > 0) {
+    $conn->query('UPDATE employees SET unit_branch_id = ' . (int) $unitScope['unit_id'] . ' WHERE id = ' . (int) $savedId);
+}
+
 // Week-off: apply from today forward — do not change back-dated attendance logic
 if ($savedId > 0 && $weekOffDay !== '') {
     if ($id > 0) {
@@ -409,7 +442,7 @@ if ($savedId > 0) {
 
         $oldStateId = 0;
         $oldLocationId = 0;
-        $prev = $conn->prepare('SELECT assigned_state_id, assigned_location_id FROM employees WHERE id = ? LIMIT 1');
+        $prev = $conn->prepare(unitScopeSql('SELECT assigned_state_id, assigned_location_id FROM employees WHERE id = ? LIMIT 1'));
         $prev->bind_param('i', $savedId);
         $prev->execute();
         $prevRow = $prev->get_result()->fetch_assoc();
@@ -428,7 +461,9 @@ if ($savedId > 0) {
         $asStmt->execute();
         $asStmt->close();
 
-        $unitBranchId = companyScopedMasterId($conn, 'unit_branches', (int) ($_POST['unit_branch_id'] ?? 0), $sessionCompanyId);
+        $unitBranchId = $unitScope !== null
+            ? (int) $unitScope['unit_id']
+            : companyScopedMasterId($conn, 'unit_branches', (int) ($_POST['unit_branch_id'] ?? 0), $sessionCompanyId);
         $categoryId = companyScopedMasterId($conn, 'employee_categories', (int) ($_POST['category_id'] ?? 0), $sessionCompanyId);
         $unitNull = $unitBranchId > 0 ? (string) $unitBranchId : '';
         $catNull = $categoryId > 0 ? (string) $categoryId : '';
@@ -475,6 +510,41 @@ if ($savedId > 0) {
         } else {
             employeeCorrectCurrentSalary($conn, $savedId, (float) $salary);
         }
+    }
+
+    // Sync Employee Portal Role, Username & Password from form
+    $portalRoleId = isset($_POST['portal_role_id']) ? (int) $_POST['portal_role_id'] : -1;
+    $portalUsernamePost = trim((string) ($_POST['portal_username'] ?? ''));
+    $portalPasswordPost = trim((string) ($_POST['portal_password'] ?? ''));
+    if ($portalRoleId > 0) {
+        require_once __DIR__ . '/../includes/permission_helper.php';
+        require_once __DIR__ . '/../includes/department_head_helper.php';
+        ensureRoleTables();
+        $exUserStmt = $conn->prepare("SELECT id, username FROM users WHERE employee_id = ? AND role = 'employee' LIMIT 1");
+        $exUserRow = null;
+        if ($exUserStmt) {
+            $exUserStmt->bind_param('i', $savedId);
+            $exUserStmt->execute();
+            $exUserRow = $exUserStmt->get_result()->fetch_assoc();
+            $exUserStmt->close();
+        }
+        $portalUserId = $exUserRow ? (int) $exUserRow['id'] : 0;
+        $portalUsername = $portalUsernamePost !== ''
+            ? $portalUsernamePost
+            : (($exUserRow && !empty($exUserRow['username']))
+                ? (string) $exUserRow['username']
+                : ($empCode !== '' ? $empCode : ('EMP' . $savedId)));
+        $portalPass = $portalPasswordPost !== ''
+            ? $portalPasswordPost
+            : ($portalUserId > 0 ? '' : employeePortalPasswordFromName($employeeName));
+        assignEmployeePortalLogin([
+            'user_id' => $portalUserId,
+            'employee_id' => $savedId,
+            'custom_role_id' => $portalRoleId,
+            'username' => $portalUsername,
+            'password' => $portalPass,
+            'status' => $status,
+        ]);
     }
 }
 

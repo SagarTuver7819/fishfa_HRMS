@@ -14,6 +14,34 @@
         return /email/i.test(n) || /email/i.test(id);
     }
 
+    var NAME_FIELDS = ['employee_name', 'father_husband_name', 'emergency_contact_name', 'family_name[]', 'full_name'];
+
+    function isNameField(el) {
+        return NAME_FIELDS.indexOf(String(el.name || '')) !== -1;
+    }
+
+    function toTitleName(v) {
+        return v.replace(/[^\s,]+/g, function (word) {
+            if (/\d/.test(word)) return word;
+            var upper = word.toUpperCase();
+            if (['HR', 'CEO', 'HOD', 'GM'].indexOf(upper) !== -1) return upper;
+            return word.toLowerCase().replace(/(^|[.\-(\/])(\p{L})/gu, function (m, pre, ch) {
+                return pre + ch.toUpperCase();
+            });
+        });
+    }
+
+    function markField(el) {
+        el.classList.remove('force-upper', 'force-lower', 'force-name');
+        if (isEmailField(el)) {
+            el.classList.add('force-lower');
+        } else if (isNameField(el)) {
+            el.classList.add('force-name');
+        } else {
+            el.classList.add('force-upper');
+        }
+    }
+
     function shouldSkip(el) {
         if (!el || el.disabled) return true;
         var tag = String(el.tagName || '').toUpperCase();
@@ -35,7 +63,7 @@
         if (shouldSkip(el)) return;
         var v = el.value;
         if (typeof v !== 'string' || v === '') return;
-        var next = isEmailField(el) ? v.toLowerCase() : v.toUpperCase();
+        var next = isEmailField(el) ? v.toLowerCase() : (isNameField(el) ? toTitleName(v) : v.toUpperCase());
         if (next !== v) {
             var start = el.selectionStart;
             var end = el.selectionEnd;
@@ -53,13 +81,7 @@
         if (!root) return;
         root.querySelectorAll('input, textarea').forEach(function (el) {
             if (shouldSkip(el)) return;
-            if (isEmailField(el)) {
-                el.classList.add('force-lower');
-                el.classList.remove('force-upper');
-            } else {
-                el.classList.add('force-upper');
-                el.classList.remove('force-lower');
-            }
+            markField(el);
             applyCase(el);
             el.addEventListener('input', function () { applyCase(el); });
             el.addEventListener('blur', function () { applyCase(el); });
@@ -96,12 +118,8 @@
         if (!(el.closest && (el.closest('form.employee-form') || el.closest('#roleAssignForm') || el.closest('#staffUserForm')))) {
             return;
         }
-        if (!el.classList.contains('force-upper') && !el.classList.contains('force-lower')) {
-            if (isEmailField(el)) {
-                el.classList.add('force-lower');
-            } else {
-                el.classList.add('force-upper');
-            }
+        if (!el.classList.contains('force-upper') && !el.classList.contains('force-lower') && !el.classList.contains('force-name')) {
+            markField(el);
             el.addEventListener('input', function () { applyCase(el); });
             el.addEventListener('blur', function () { applyCase(el); });
         }

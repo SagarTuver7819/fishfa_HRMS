@@ -4,10 +4,13 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
 require_once __DIR__ . '/../includes/master_helper.php';
 require_once __DIR__ . '/../includes/payroll_helper.php';
+require_once __DIR__ . '/../includes/auth.php';
+unitScopeGuardRequest();
 
 $deptId = isset($_GET['department_id']) ? (int) $_GET['department_id'] : 0;
 $employeeId = isset($_GET['employee_id']) ? (int) $_GET['employee_id'] : 0;
@@ -21,12 +24,12 @@ ensurePayrollTables();
 $conn = getDBConnection();
 ensureEmployeesTable($conn);
 
-$empStmt = $conn->prepare(
+$empStmt = $conn->prepare(unitScopeSql(
     "SELECT id, employee_code, employee_name, pay_type, decided_salary, pf_deduction
      FROM employees
      WHERE status = 1 AND department_id = ? AND pay_type IN ('Salary','Jobwork')
      ORDER BY employee_name ASC"
-);
+));
 $empStmt->bind_param('i', $deptId);
 $empStmt->execute();
 $empOptions = $empStmt->get_result()->fetch_all(MYSQLI_ASSOC);

@@ -6,6 +6,7 @@
  */
 
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/unit_scope.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/employee_helper.php';
@@ -239,19 +240,19 @@ if ($isAll) {
             $totalRes = null;
         } else {
             $ph = implode(',', array_fill(0, count($allowedEmpDepts), '?'));
-            $stmtT = $conn->prepare(
+            $stmtT = $conn->prepare(unitScopeSql(
                 "SELECT COUNT(*) AS c FROM employees e WHERE {$baseCondition} AND e.department_id IN ({$ph})"
-            );
+            ));
             $tTypes = str_repeat('i', count($allowedEmpDepts));
             $stmtT->bind_param($tTypes, ...$allowedEmpDepts);
             $stmtT->execute();
             $totalRes = $stmtT->get_result();
         }
     } else {
-        $totalRes = $conn->query("SELECT COUNT(*) AS c FROM employees e WHERE {$baseCondition}");
+        $totalRes = $conn->query(unitScopeSql("SELECT COUNT(*) AS c FROM employees e WHERE {$baseCondition}"));
     }
 } else {
-    $stmtT = $conn->prepare("SELECT COUNT(*) AS c FROM employees e WHERE {$baseCondition} AND e.department_id = ?");
+    $stmtT = $conn->prepare(unitScopeSql("SELECT COUNT(*) AS c FROM employees e WHERE {$baseCondition} AND e.department_id = ?"));
     $stmtT->bind_param('i', $deptId);
     $stmtT->execute();
     $totalRes = $stmtT->get_result();
@@ -271,7 +272,7 @@ $countSql = "SELECT COUNT(*) AS c
              LEFT JOIN assigned_states ast ON ast.id = e.assigned_state_id
              LEFT JOIN assigned_locations aloc ON aloc.id = e.assigned_location_id
              WHERE $where";
-$stmtC = $conn->prepare($countSql);
+$stmtC = $conn->prepare(unitScopeSql($countSql));
 if ($types !== '') {
     $stmtC->bind_param($types, ...$params);
 }
@@ -297,7 +298,7 @@ $paramsData = $params;
 $paramsData[] = $start;
 $paramsData[] = $length;
 
-$stmt = $conn->prepare($dataSql);
+$stmt = $conn->prepare(unitScopeSql($dataSql));
 $stmt->bind_param($typesData, ...$paramsData);
 $stmt->execute();
 $result = $stmt->get_result();

@@ -48,7 +48,7 @@ $department = trim((string) ($row['offer_department'] ?? ''));
 if ($department === '') {
     $department = trim((string) ($row['department_name'] ?? ''));
 }
-$fullName = strtoupper(trim((string) ($row['full_name'] ?? '')));
+$fullName = formatPersonName($row['full_name'] ?? '');
 
 $gender = strtolower(trim((string) ($row['gender'] ?? '')));
 $title = 'Mr.';
@@ -207,7 +207,6 @@ $workLocation = $companyShort . ', Rajkot, Gujarat';
         }
         .letter-body .to-block .name {
             font-weight: 700;
-            text-transform: uppercase;
         }
         .letter-body strong { font-weight: 700; }
 

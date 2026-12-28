@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/payroll_helper.php';
+require_once __DIR__ . '/unit_scope.php';
 require_once __DIR__ . '/employee_helper.php';
 require_once __DIR__ . '/contractor_helper.php';
 require_once __DIR__ . '/attendance_helper.php';
@@ -174,7 +175,7 @@ function fetchSalaryRegisterEmployees($deptId, $employeeId, $payTypes, $month = 
         $params[] = $employeeId;
     }
     $sql .= " ORDER BY d.department_name ASC, e.employee_name ASC";
-    $stmt = $conn->prepare($sql);
+    $stmt = $conn->prepare(unitScopeSql($sql));
     $stmt->bind_param($types, ...$params);
     $stmt->execute();
     $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -219,11 +220,11 @@ function payrollBatchSyncDiariesFromAttendance(array $employeeIds, $month, $year
     $to = date('Y-m-t', strtotime($from));
     $idList = implode(',', $employeeIds);
     $withAtt = [];
-    $res = $conn->query(
+    $res = $conn->query(unitScopeSql(
         "SELECT DISTINCT employee_id FROM attendance_day_status
          WHERE attendance_date BETWEEN '{$conn->real_escape_string($from)}' AND '{$conn->real_escape_string($to)}'
            AND employee_id IN ({$idList})"
-    );
+    ));
     if ($res) {
         while ($r = $res->fetch_assoc()) {
             $withAtt[(int) $r['employee_id']] = true;
