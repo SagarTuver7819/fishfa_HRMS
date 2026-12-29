@@ -20,8 +20,7 @@ $pageTitle = 'Department Heads';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = isAdmin() ? 'roles' : 'dept_heads';
-$extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css'];
-$extraJs = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js'];
+$extraJs = ['assets/js/hrms_ajax.js'];
 
 require_once __DIR__ . '/../includes/header.php';
 
@@ -114,7 +113,7 @@ if (isset($_GET['msg'])) {
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <form method="POST" action="<?php echo app_url('roles/department_heads_save.php'); ?>" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                                <form method="POST" action="<?php echo app_url('roles/department_heads_save.php'); ?>" class="js-ajax-form" data-reload="1" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
                                     <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
                                     <select name="employee_id" class="form-control" style="min-width:180px;flex:1;" required>
                                         <option value="">Select employee</option>
@@ -128,11 +127,15 @@ if (isset($_GET['msg'])) {
                                         <i class="fa-solid fa-floppy-disk"></i>
                                     </button>
                                     <?php if ($curEmp > 0): ?>
-                                        <a href="<?php echo app_url('roles/department_heads_clear.php?department_id=' . $deptId); ?>"
-                                           class="btn-sm btn-danger"
-                                           onclick="return confirm('Clear department head?');" title="Clear">
+                                        <button type="button"
+                                           class="btn-sm btn-danger js-ajax-delete"
+                                           data-url="<?php echo app_url('roles/department_heads_clear.php'); ?>"
+                                           data-id="<?php echo (int) $deptId; ?>"
+                                           data-reload="1"
+                                           data-message="Clear department head?"
+                                           title="Clear">
                                             <i class="fa-solid fa-xmark"></i>
-                                        </a>
+                                        </button>
                                     <?php endif; ?>
                                 </form>
                             </td>
@@ -144,16 +147,5 @@ if (isset($_GET['msg'])) {
         </div>
     </div>
 </main>
-
-<?php if ($toast !== ''): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, timeOut: 3500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-    }
-});
-</script>
-<?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

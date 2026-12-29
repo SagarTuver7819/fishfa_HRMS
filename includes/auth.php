@@ -11,6 +11,7 @@ if (session_status() === PHP_SESSION_NONE) {
 if (!function_exists('navResolveBack')) {
     require_once __DIR__ . '/nav_helper.php';
 }
+require_once __DIR__ . '/ajax_helper.php';
 
 /**
  * Check if user is logged in
@@ -26,6 +27,9 @@ function isLoggedIn()
 function requireLogin()
 {
     if (!isLoggedIn()) {
+        if (requestWantsJson()) {
+            jsonResponse(['ok' => false, 'error' => 'Please login again.'], 401);
+        }
         require_once __DIR__ . '/../config/app.php';
         header('Location: ' . app_url('index.php'));
         exit;
@@ -81,6 +85,9 @@ function requireAdmin()
 {
     requireLogin();
     if (!isAdmin()) {
+        if (requestWantsJson()) {
+            jsonResponse(['ok' => false, 'error' => 'Admin access required.'], 403);
+        }
         require_once __DIR__ . '/../config/app.php';
         header('Location: ' . app_url('dashboard.php'));
         exit;

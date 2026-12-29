@@ -50,6 +50,7 @@ $pageTitle = $row ? 'Edit Role' : 'Add Role';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
+$extraJs = ['assets/js/hrms_ajax.js'];
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -78,7 +79,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="alert alert-danger" style="margin-bottom:14px;"><?php echo htmlspecialchars($formError); ?></div>
         <?php endif; ?>
 
-        <form method="POST" action="<?php echo app_url('roles/save.php'); ?>" class="employee-form">
+        <form method="POST" action="<?php echo app_url('roles/save.php'); ?>" class="employee-form js-ajax-form">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
 
             <div class="form-grid form-grid-2">

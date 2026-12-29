@@ -10,7 +10,12 @@ require_once __DIR__ . '/../includes/permission_helper.php';
 
 requireAdmin();
 
+$wantsJson = requestWantsJson();
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if ($wantsJson) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('roles/assign.php'));
     exit;
 }
@@ -61,6 +66,9 @@ if ($result['ok'] && $ownUnit) {
     $conn->close();
 }
 if (!$result['ok']) {
+    if ($wantsJson) {
+        jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Save failed.')]);
+    }
     $_SESSION['role_assign_form'] = ['error' => $result['error'], 'data' => $data];
     $q = ((int) $data['user_id'] > 0) ? ('?id=' . (int) $data['user_id']) : ('?role_id=' . (int) $data['custom_role_id']);
     header('Location: ' . app_url('roles/assign.php' . $q));
@@ -69,5 +77,16 @@ if (!$result['ok']) {
 
 $roleId = (int) $data['custom_role_id'];
 $msg = !empty($result['updated']) ? 'updated' : 'assigned';
+$message = $msg === 'updated' ? 'Existing login updated with new role.' : 'Role & employee login saved.';
+$redirect = app_url('roles/assign.php?role_id=' . $roleId);
+
+if ($wantsJson) {
+    jsonResponse([
+        'ok' => true,
+        'message' => $message,
+        'redirect' => $redirect,
+    ]);
+}
+
 header('Location: ' . app_url('roles/assign.php?role_id=' . $roleId . '&msg=' . $msg));
 exit;

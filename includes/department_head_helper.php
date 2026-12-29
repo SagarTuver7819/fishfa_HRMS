@@ -398,6 +398,9 @@ function requireDepartmentHeadsManager()
     if (canManageDepartmentHeads()) {
         return;
     }
+    if (function_exists('requestWantsJson') && requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'You cannot manage department heads.'], 403);
+    }
     require_once __DIR__ . '/../config/app.php';
     header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
     exit;

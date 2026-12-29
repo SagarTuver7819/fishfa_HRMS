@@ -89,13 +89,10 @@ $pageTitle = 'Assign Role & Login';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
-$extraCss = [
-    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css',
-];
 $extraJs = [
-    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
     'assets/js/case_force.js',
     'assets/js/role_assign.js',
+    'assets/js/hrms_ajax.js',
 ];
 
 require_once __DIR__ . '/../includes/header.php';
@@ -149,7 +146,7 @@ if (isset($_GET['msg'])) {
             <div class="alert alert-danger" style="margin-bottom:14px;"><?php echo htmlspecialchars($formError); ?></div>
         <?php endif; ?>
 
-        <form method="POST" action="<?php echo app_url('roles/assign_save.php'); ?>" class="employee-form" autocomplete="off" id="roleAssignForm">
+        <form method="POST" action="<?php echo app_url('roles/assign_save.php'); ?>" class="employee-form js-ajax-form" autocomplete="off" id="roleAssignForm">
             <input type="hidden" name="user_id" value="<?php echo (int) ($editRow['id'] ?? 0); ?>">
 
             <div class="form-grid form-grid-2">
@@ -326,11 +323,14 @@ if (isset($_GET['msg'])) {
                                    class="btn-sm btn-secondary" title="Edit">
                                     <i class="fa-solid fa-pen"></i>
                                 </a>
-                                <a href="<?php echo app_url('roles/assign_revoke.php?id=' . (int) $a['id']); ?>"
-                                   class="btn-sm btn-danger"
-                                   onclick="return confirm('Remove this employee portal login?');" title="Revoke">
+                                <button type="button"
+                                   class="btn-sm btn-danger js-ajax-delete"
+                                   data-url="<?php echo app_url('roles/assign_revoke.php'); ?>"
+                                   data-id="<?php echo (int) $a['id']; ?>"
+                                   data-message="Remove this employee portal login?"
+                                   title="Revoke">
                                     <i class="fa-solid fa-user-xmark"></i>
-                                </a>
+                                </button>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -340,16 +340,5 @@ if (isset($_GET['msg'])) {
         </div>
     </div>
 </main>
-
-<?php if ($toast !== ''): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, timeOut: 3500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-    }
-});
-</script>
-<?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

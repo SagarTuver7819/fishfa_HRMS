@@ -128,15 +128,4 @@ if (isset($_GET['msg'])) {
     </div>
 </main>
 
-<?php if ($toast !== ''): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, timeOut: 3500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-    }
-});
-</script>
-<?php endif; ?>
-
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -31,10 +31,9 @@ $pageTitle = 'Role Permissions';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
-$extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css'];
 $extraJs = [
-    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
     'assets/js/role_permissions.js',
+    'assets/js/hrms_ajax.js',
 ];
 
 require_once __DIR__ . '/../includes/header.php';
@@ -105,7 +104,7 @@ if (isset($_GET['msg'])) {
 
     <?php if ($roleId > 0 && $role): ?>
     <div class="form-page-card" style="margin-top:14px;">
-        <form method="POST" action="<?php echo app_url('roles/permissions_save.php'); ?>" id="permMatrixForm">
+        <form method="POST" action="<?php echo app_url('roles/permissions_save.php'); ?>" id="permMatrixForm" class="js-ajax-form">
             <input type="hidden" name="role_id" value="<?php echo $roleId; ?>">
             <input type="hidden" name="department_id" value="<?php echo $departmentId; ?>">
 
@@ -191,16 +190,5 @@ if (isset($_GET['msg'])) {
     </div>
     <?php endif; ?>
 </main>
-
-<?php if ($toast !== ''): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, timeOut: 3500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-    }
-});
-</script>
-<?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

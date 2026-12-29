@@ -17,8 +17,7 @@ $pageTitle = 'Roles & Access';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
-$extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css'];
-$extraJs = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js'];
+$extraJs = ['assets/js/hrms_ajax.js'];
 
 require_once __DIR__ . '/../includes/header.php';
 
@@ -78,7 +77,7 @@ if (isset($_GET['msg'])) {
         </div>
 
         <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table" id="rolesTable">
                 <thead>
                     <tr>
                         <th>Sr</th>
@@ -130,11 +129,14 @@ if (isset($_GET['msg'])) {
                                    class="btn-sm btn-secondary" title="Edit">
                                     <i class="fa-solid fa-pen"></i>
                                 </a>
-                                <a href="<?php echo app_url('roles/delete.php?id=' . (int) $r['id']); ?>"
-                                   class="btn-sm btn-danger"
-                                   onclick="return confirm('Delete this role?');" title="Delete">
+                                <button type="button"
+                                   class="btn-sm btn-danger js-ajax-delete"
+                                   data-url="<?php echo app_url('roles/delete.php'); ?>"
+                                   data-id="<?php echo (int) $r['id']; ?>"
+                                   data-message="Delete this role?"
+                                   title="Delete">
                                     <i class="fa-solid fa-trash"></i>
-                                </a>
+                                </button>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -144,16 +146,5 @@ if (isset($_GET['msg'])) {
         </div>
     </div>
 </main>
-
-<?php if ($toast !== ''): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, timeOut: 3500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-    }
-});
-</script>
-<?php endif; ?>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

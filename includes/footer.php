@@ -62,8 +62,26 @@ require_once __DIR__ . '/../config/app.php';
             <script src="<?php echo htmlspecialchars($src); ?>"></script>
         <?php endforeach; ?>
     <?php endif; ?>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+    <?php if (!empty($toast)): ?>
+    <script>
+    (function () {
+        function showPageToast() {
+            if (typeof toastr === 'undefined') {
+                return;
+            }
+            toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 3500 };
+            toastr.<?php echo (($toastType ?? 'success') === 'error') ? 'error' : 'success'; ?>(<?php echo json_encode((string) $toast, JSON_UNESCAPED_UNICODE); ?>);
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', showPageToast);
+        } else {
+            showPageToast();
+        }
+    })();
+    </script>
+    <?php endif; ?>
     <?php if (!empty($staffLeaveApplyToasts) && is_array($staffLeaveApplyToasts)): ?>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
         <script>
             window.STAFF_LEAVE_APPLY_TOASTS = <?php echo json_encode($staffLeaveApplyToasts, JSON_UNESCAPED_UNICODE); ?>;
         </script>
