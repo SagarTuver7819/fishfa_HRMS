@@ -321,7 +321,7 @@ require_once __DIR__ . '/../includes/header.php';
                             ((int) ($a['status'] ?? 0) === 1) ? 'active' : 'inactive',
                         ])));
                         ?>
-                        <tr class="assign-login-row" data-search="<?php echo htmlspecialchars($searchBlob); ?>">
+                        <tr class="assign-login-row" data-search="<?php echo htmlspecialchars($searchBlob); ?>"<?php echo $i >= 25 ? ' hidden' : ''; ?>>
                             <td class="assign-login-sr"><?php echo $i + 1; ?></td>
                             <td><strong><?php echo htmlspecialchars($a['employee_name'] ?? $a['full_name'] ?? '—'); ?></strong></td>
                             <td><?php echo htmlspecialchars($a['employee_code'] ?? '—'); ?></td>
@@ -362,6 +362,12 @@ require_once __DIR__ . '/../includes/header.php';
                 </tbody>
             </table>
         </div>
+        <?php if (!empty($assignments)): ?>
+            <div class="assign-login-pager" id="assignLoginPager">
+                <span id="assignLoginPageInfo">Showing 1 to <?php echo min(25, count($assignments)); ?> of <?php echo count($assignments); ?></span>
+                <div class="assign-login-pager-links" id="assignLoginPageLinks"></div>
+            </div>
+        <?php endif; ?>
     </div>
 </main>
 
