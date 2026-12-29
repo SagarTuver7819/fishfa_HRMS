@@ -38,22 +38,19 @@ if ($action === 'unlock') {
     if (!empty($res['ok']) && $lockBefore) {
         payrollApprovalLog($lockBefore, 'unlocked_admin');
     }
-    $msg = !empty($res['ok']) ? 'unlocked' : 'error';
-    $err = $res['error'] ?? '';
-    header('Location: ' . app_url('payroll/register.php?' . $qs . '&lock_msg=' . urlencode($msg) . ($err ? '&lock_err=' . urlencode($err) : '')));
-    exit;
+    if (!empty($res['ok'])) {
+        redirectWithToast(app_url('payroll/register.php?' . $qs), 'Register unlocked. You can edit attendance / regenerate and lock again.');
+    }
+    redirectWithToast(app_url('payroll/register.php?' . $qs), 'Unlock failed: ' . (string) ($res['error'] ?? 'Unknown error'), 'error');
 }
 
 if (!payrollCanLock()) {
-    header('Location: ' . app_url('payroll/register.php?' . $qs . '&lock_msg=error&lock_err=' . urlencode('Only the assigned Payroll Manager (Maker) can lock the salary register.')));
-    exit;
+    redirectWithToast(app_url('payroll/register.php?' . $qs), 'Only the assigned Payroll Manager (Maker) can lock the salary register.', 'error');
 }
 
 $result = lockSalaryRegister($month, $year, $type, $deptId, (int) ($_SESSION['user_id'] ?? 0));
 if (!empty($result['ok'])) {
-    header('Location: ' . app_url('payroll/register.php?' . $qs . '&lock_msg=locked'));
-    exit;
+    redirectWithToast(app_url('payroll/register.php?' . $qs), 'Salary Register locked and sent for approval.');
 }
 
-header('Location: ' . app_url('payroll/register.php?' . $qs . '&lock_msg=error&lock_err=' . urlencode($result['error'] ?? 'Lock failed')));
-exit;
+redirectWithToast(app_url('payroll/register.php?' . $qs), 'Lock failed: ' . (string) ($result['error'] ?? 'Lock failed'), 'error');

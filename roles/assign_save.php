@@ -88,5 +88,4 @@ if ($wantsJson) {
     ]);
 }
 
-header('Location: ' . app_url('roles/assign.php?role_id=' . $roleId . '&msg=' . $msg));
-exit;
+redirectWithToast(app_url('roles/assign.php?role_id=' . $roleId), $message);

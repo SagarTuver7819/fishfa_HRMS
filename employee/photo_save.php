@@ -18,13 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $empId = (int) ($_SESSION['employee_id'] ?? 0);
 if ($empId <= 0) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
 $emp = getEmployeeById($empId);
 if (!$emp) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
@@ -35,7 +35,7 @@ try {
     $oldPhoto = (string) ($emp['photo_file'] ?? '');
     $newPhoto = applyEmployeeDocumentUpload('photo_file', $empId, 'photo', $oldPhoto);
     if ($newPhoto === $oldPhoto) {
-        header('Location: ' . $redirect . '&msg=photo_missing');
+        redirectWithToast($redirect, 'Please choose a photo to upload.', 'error');
         exit;
     }
     $conn = getDBConnection();
@@ -44,9 +44,9 @@ try {
     $st->execute();
     $st->close();
     $conn->close();
-    header('Location: ' . $redirect . '&msg=photo_updated');
+    redirectWithToast($redirect, 'Profile photo updated successfully.');
     exit;
 } catch (Throwable $e) {
-    header('Location: ' . $redirect . '&msg=photo_error');
+    redirectWithToast($redirect, 'Could not update photo. Use JPG, PNG or WEBP (max 5MB).', 'error');
     exit;
 }

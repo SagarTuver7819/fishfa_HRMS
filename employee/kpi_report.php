@@ -30,13 +30,13 @@ if (!$sheet) {
 $isOwn = $sessionEmpId > 0 && (int) $sheet['employee_id'] === $sessionEmpId;
 if (!$asStaff && !$isOwn) {
     $conn->close();
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
 if (!$asStaff && !kpiCanViewReport($sheet, false)) {
     $conn->close();
-    header('Location: ' . app_url('employee/kpi_history.php?msg=wait'));
+    redirectWithToast(app_url('employee/kpi_history.php'), 'Report is not ready yet.', 'error');
     exit;
 }
 

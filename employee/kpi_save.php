@@ -14,7 +14,7 @@ kpiModuleGuard();
 
 $empId = (int) ($_SESSION['employee_id'] ?? 0);
 if ($empId <= 0 || !isEmployee() || $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
@@ -33,13 +33,13 @@ $sheet = kpiGetSheetById($sheetId, $conn);
 
 if (!$sheet || (int) $sheet['employee_id'] !== $empId) {
     $conn->close();
-    header('Location: ' . app_url('employee/kpi.php?msg=error&err=' . urlencode('Invalid KPI sheet.')));
+    redirectWithToast(app_url('employee/kpi.php'), 'Invalid KPI sheet.', 'error');
     exit;
 }
 
 if (($sheet['kpi_date'] ?? '') !== date('Y-m-d')) {
     $conn->close();
-    header('Location: ' . app_url('employee/kpi.php?msg=error&err=' . urlencode('Only today\'s KPI can be filled.')));
+    redirectWithToast(app_url('employee/kpi.php'), 'Only today\'s KPI can be filled.', 'error');
     exit;
 }
 
@@ -53,17 +53,16 @@ if ($action === 'hour') {
     $res = kpiSubmitHour($sheetId, $slotIndex, $text, $conn);
     $conn->close();
     if (!$res['ok']) {
-        header('Location: ' . app_url('employee/kpi.php?msg=error&err=' . urlencode($res['error'] ?? 'Hour submit failed')));
-        exit;
+        redirectWithToast(app_url('employee/kpi.php'), (string) ($res['error'] ?? 'Hour submit failed'), 'error');
     }
-    header('Location: ' . app_url('employee/kpi.php?msg=hour#slot-' . $slotIndex));
+    redirectWithToast(app_url('employee/kpi.php#slot-' . $slotIndex), 'Hour submitted.');
     exit;
 }
 
 $save = kpiSaveDraft($sheetId, $byIndex, $conn);
 if (!$save['ok']) {
     $conn->close();
-    header('Location: ' . app_url('employee/kpi.php?msg=error&err=' . urlencode($save['error'] ?? 'Save failed')));
+    redirectWithToast(app_url('employee/kpi.php'), (string) ($save['error'] ?? 'Save failed'), 'error');
     exit;
 }
 
@@ -71,13 +70,12 @@ if ($action === 'submit') {
     $sub = kpiSubmitSheet($sheetId, $ack, $conn);
     $conn->close();
     if (!$sub['ok']) {
-        header('Location: ' . app_url('employee/kpi.php?msg=error&err=' . urlencode($sub['error'] ?? 'Submit failed')));
-        exit;
+        redirectWithToast(app_url('employee/kpi.php'), (string) ($sub['error'] ?? 'Submit failed'), 'error');
     }
-    header('Location: ' . app_url('employee/kpi.php?msg=submitted'));
+    redirectWithToast(app_url('employee/kpi.php'), 'KPI submitted.');
     exit;
 }
 
 $conn->close();
-header('Location: ' . app_url('employee/kpi.php?msg=saved'));
+redirectWithToast(app_url('employee/kpi.php'), 'KPI saved.');
 exit;

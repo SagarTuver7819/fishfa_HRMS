@@ -60,7 +60,7 @@ function masterFieldValue($row, $field)
             </div>
         </div>
 
-        <form method="POST" action="<?php echo htmlspecialchars($masterSaveUrl); ?>" class="employee-form master-form" autocomplete="off">
+        <form method="POST" action="<?php echo htmlspecialchars($masterSaveUrl); ?>" class="employee-form master-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
 
             <div class="form-section">

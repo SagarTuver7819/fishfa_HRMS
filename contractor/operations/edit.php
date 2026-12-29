@@ -55,7 +55,7 @@ $otJson = json_encode(contractorOtRepairOps());
             </div>
         </div>
 
-        <form method="POST" action="<?php echo app_url('contractor/operations/save.php'); ?>" id="opsForm" class="employee-form" autocomplete="off">
+        <form method="POST" action="<?php echo app_url('contractor/operations/save.php'); ?>" id="opsForm" class="employee-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
             <input type="hidden" name="items_json" id="opsItemsJson" value="">
             <div class="form-section">

@@ -391,7 +391,7 @@ while ($row = $result->fetch_assoc()) {
         $actions .= '<a href="' . htmlspecialchars($salaryUrl) . '" class="action-btn view" title="Salary Details"><i class="fa-solid fa-indian-rupee-sign"></i></a>';
     }
     if ($canDelete) {
-        $actions .= '<a href="' . htmlspecialchars($delUrl) . '" class="action-btn delete btn-delete" data-name="' . htmlspecialchars($row['employee_name']) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>';
+        $actions .= '<a href="' . htmlspecialchars($delUrl) . '" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="' . htmlspecialchars($row['employee_name']) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>';
     }
     $actions .= '</div>';
     $item[] = $actions;

@@ -11,15 +11,20 @@ require_once __DIR__ . '/../includes/recruitment_helper.php';
 
 requireLogin();
 if (!isAdmin() && !isHR() && !canAccess('recruitment', 'delete')) {
-    header('Location: ' . app_url('recruitment/index.php?msg=delete_error&err=' . rawurlencode('You do not have permission to delete applications.')));
-    exit;
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'You do not have permission to delete applications.'], 403);
+    }
+    redirectWithToast(app_url('recruitment/index.php'), 'You do not have permission to delete applications.', 'error');
 }
 
-$res = deleteRecruitmentApplication((int) ($_GET['id'] ?? 0));
+$res = deleteRecruitmentApplication(requestRecordId());
 if (empty($res['ok'])) {
-    header('Location: ' . app_url('recruitment/index.php?msg=delete_error&err=' . rawurlencode($res['error'] ?? 'Delete failed.')));
-    exit;
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => (string) ($res['error'] ?? 'Delete failed.')]);
+    }
+    redirectWithToast(app_url('recruitment/index.php'), (string) ($res['error'] ?? 'Delete failed.'), 'error');
 }
 
-header('Location: ' . app_url('recruitment/index.php?msg=deleted&app=' . rawurlencode($res['application_no'] ?? '')));
-exit;
+$deletedMsg = 'Application ' . (string) ($res['application_no'] ?? '') . ' deleted.';
+ajaxDone($deletedMsg, '', ['reload' => false]);
+redirectWithToast(app_url('recruitment/index.php'), $deletedMsg);

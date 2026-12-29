@@ -32,7 +32,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <h1><?php echo $row ? 'Edit Grade' : 'Add Grade'; ?></h1>
             <p>Grade Master</p>
         </div>
-        <form method="POST" action="<?php echo app_url('contractor/grades/save.php'); ?>" class="employee-form" autocomplete="off">
+        <form method="POST" action="<?php echo app_url('contractor/grades/save.php'); ?>" class="employee-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
             <div class="form-section">
                 <h3><i class="fa-solid fa-layer-group"></i> Details</h3>

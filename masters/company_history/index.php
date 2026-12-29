@@ -92,13 +92,4 @@ if (isset($_GET['msg'])) {
     </div>
 </main>
 
-<?php
-$extraJs = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js'];
-require_once __DIR__ . '/../../includes/footer.php';
-?>
-<?php if ($toast !== ''): ?>
-<script>
-toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right' };
-toastr[<?php echo json_encode($toastType); ?>](<?php echo json_encode($toast); ?>);
-</script>
-<?php endif; ?>
+<?php require_once __DIR__ . '/../../includes/footer.php'; ?>

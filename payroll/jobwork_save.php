@@ -6,6 +6,9 @@ require_once __DIR__ . '/../includes/payroll_helper.php';
 
 requireLogin();
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('dashboard.php'));
     exit;
 }
@@ -20,7 +23,7 @@ $amount = round($qty * $rate, 2);
 $remarks = trim($_POST['remarks'] ?? '');
 
 if ($empId <= 0 || $date === '') {
-    die('Employee and date are required. <a href="javascript:history.back()">Back</a>');
+    ajaxStop('Employee and date are required. <a href="javascript:history.back()">Back</a>');
 }
 
 $conn = getDBConnection();
@@ -34,5 +37,5 @@ $stmt->execute();
 $stmt->close();
 $conn->close();
 
-header('Location: ' . app_url('payroll/jobwork.php?department_id=' . $deptId . '&msg=saved'));
-exit;
+ajaxDone('Jobwork entry saved.');
+redirectWithToast(app_url('payroll/jobwork.php?department_id=' . $deptId), 'Jobwork entry saved.');

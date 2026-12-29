@@ -17,7 +17,7 @@ $id = (int) ($_GET['id'] ?? 0);
 requireAccess('circulars', $id > 0 ? 'edit' : 'add');
 $row = $id > 0 ? getCircularById($id) : null;
 if ($id > 0 && !$row) {
-    header('Location: ' . app_url('circulars/index.php?msg=error&err=' . rawurlencode('Circular not found.')));
+    redirectWithToast(app_url('circulars/index.php'), 'Circular not found.', 'error');
     exit;
 }
 
@@ -99,7 +99,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <form method="POST"
               action="<?php echo app_url('circulars/save.php'); ?>"
-              class="circular-form"
+              class="circular-form js-ajax-form"
               enctype="multipart/form-data"
               autocomplete="off"
               id="circularForm">

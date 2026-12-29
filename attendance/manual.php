@@ -104,6 +104,7 @@ $extraCss = [
 
 require_once __DIR__ . '/../includes/header.php';
 
+$skipFooterToast = true;
 $toast = '';
 $toastType = 'success';
 if (isset($_GET['msg']) && $_GET['msg'] === 'saved') {
@@ -228,7 +229,7 @@ if (isset($_GET['msg']) && $_GET['msg'] === 'saved') {
                 </div>
             </div>
 
-            <form method="POST" action="<?php echo app_url('attendance/manual_save.php'); ?>" id="manualAttForm">
+            <form method="POST" action="<?php echo app_url('attendance/manual_save.php'); ?>" id="manualAttForm" class="js-ajax-form" data-reload="1">
                 <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
                 <input type="hidden" name="month" value="<?php echo $month; ?>">
                 <input type="hidden" name="year" value="<?php echo $year; ?>">

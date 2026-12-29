@@ -17,8 +17,6 @@ $pageTitle = 'Roles & Access';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
-$extraJs = ['assets/js/hrms_ajax.js'];
-
 require_once __DIR__ . '/../includes/header.php';
 
 $toast = '';

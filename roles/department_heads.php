@@ -20,8 +20,6 @@ $pageTitle = 'Department Heads';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = isAdmin() ? 'roles' : 'dept_heads';
-$extraJs = ['assets/js/hrms_ajax.js'];
-
 require_once __DIR__ . '/../includes/header.php';
 
 $toast = '';

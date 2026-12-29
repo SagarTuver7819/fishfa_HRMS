@@ -15,7 +15,7 @@ require_once __DIR__ . '/../includes/permission_helper.php';
 $id = (int) ($_GET['id'] ?? 0);
 $row = getPolicyById($id);
 if (!$row || !canCurrentUserViewPolicy($row)) {
-    header('Location: ' . app_url('policies/index.php?msg=error&err=' . rawurlencode('Policy not found or access denied.')));
+    redirectWithToast(app_url('policies/index.php'), 'Policy not found or access denied.', 'error');
     exit;
 }
 

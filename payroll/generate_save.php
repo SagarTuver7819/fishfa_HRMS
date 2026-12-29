@@ -34,5 +34,5 @@ foreach ($emps as $emp) {
 }
 $conn->close();
 
-header('Location: ' . app_url('payroll/generate.php?department_id=' . $deptId . '&month=' . $month . '&year=' . $year . '&msg=generated'));
+redirectWithToast(app_url('payroll/generate.php?department_id=' . $deptId . '&month=' . $month . '&year=' . $year), 'Salary generated for this month.');
 exit;

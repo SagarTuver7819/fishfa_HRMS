@@ -98,7 +98,7 @@ function holidayFieldValue($row, $field)
             </div>
         </div>
 
-        <form method="POST" action="<?php echo htmlspecialchars($masterSaveUrl); ?>" class="employee-form" autocomplete="off">
+        <form method="POST" action="<?php echo htmlspecialchars($masterSaveUrl); ?>" class="employee-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
             <?php if ($scopeDeptId > 0): ?>
                 <input type="hidden" name="return_department_id" value="<?php echo (int) $scopeDeptId; ?>">

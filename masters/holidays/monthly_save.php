@@ -11,6 +11,9 @@ require_once __DIR__ . '/../../includes/master_helper.php';
 requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('masters/holidays/index.php'));
     exit;
 }
@@ -85,8 +88,8 @@ $ins->close();
 $conn->close();
 
 $redir = app_url(
-    'masters/holidays/monthly.php?month=' . $month . '&year=' . $year . '&msg=saved'
+    'masters/holidays/monthly.php?month=' . $month . '&year=' . $year
     . ($scopeDeptId > 0 ? '&department_id=' . $scopeDeptId : '')
 );
-header('Location: ' . $redir);
-exit;
+ajaxDone('Monthly holidays saved.');
+redirectWithToast($redir, 'Monthly holidays saved.');

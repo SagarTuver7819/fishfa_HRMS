@@ -71,7 +71,7 @@ while ($row = $res->fetch_assoc()) {
         (int) ($row['sort_order'] ?? 0),
         '<div class="action-links" onclick="event.stopPropagation();">'
         . '<a href="' . htmlspecialchars(app_url('masters/locations/edit.php?id=' . $id)) . '" class="action-btn edit" title="Edit"><i class="fa-solid fa-pen"></i></a>'
-        . '<a href="' . htmlspecialchars(app_url('masters/locations/delete.php?id=' . $id)) . '" class="action-btn delete btn-delete" data-name="' . htmlspecialchars($label) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
+        . '<a href="' . htmlspecialchars(app_url('masters/locations/delete.php?id=' . $id)) . '" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="' . htmlspecialchars($label) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
         . '</div>',
     ];
 }

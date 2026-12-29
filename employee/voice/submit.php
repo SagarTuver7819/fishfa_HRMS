@@ -29,7 +29,7 @@ $isEdit = false;
 if ($editId > 0) {
     $ticket = evGetTicket($editId);
     if (!$ticket || (int) ($ticket['employee_id'] ?? 0) !== $empId || !evEmployeeCanModifyTicket($ticket)) {
-        header('Location: ' . app_url('employee/voice/index.php?msg=edit_locked'));
+        redirectWithToast(app_url('employee/voice/index.php'), 'This request can no longer be edited.', 'error');
         exit;
     }
     $isEdit = true;

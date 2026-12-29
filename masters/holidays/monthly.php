@@ -137,7 +137,7 @@ require_once __DIR__ . '/../../includes/header.php';
             </div>
         </form>
 
-        <form method="POST" action="<?php echo app_url('masters/holidays/monthly_save.php'); ?>" class="employee-form">
+        <form method="POST" action="<?php echo app_url('masters/holidays/monthly_save.php'); ?>" class="employee-form js-ajax-form" data-reload="1">
             <input type="hidden" name="month" value="<?php echo $month; ?>">
             <input type="hidden" name="year" value="<?php echo $year; ?>">
             <input type="hidden" name="department_id" value="<?php echo (int) $scopeDeptId; ?>">

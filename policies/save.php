@@ -12,6 +12,9 @@ requireStaff();
 require_once __DIR__ . '/../includes/permission_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('policies/index.php'));
     exit;
 }
@@ -76,6 +79,9 @@ $result = savePolicy(
 );
 
 if (!$result['ok']) {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Save failed.')]);
+    }
     $_SESSION['policy_form'] = [
         'error' => $result['error'] ?? 'Save failed.',
         'data' => $flashData,
@@ -86,7 +92,7 @@ if (!$result['ok']) {
 
 unset($_SESSION['policy_form']);
 $msg = $id > 0 ? 'updated' : 'added';
-header('Location: ' . app_url('policies/index.php?msg=' . $msg));
-exit;
+ajaxDone($id > 0 ? 'Policy updated.' : 'Policy added.', app_url('policies/index.php'));
+redirectWithToast(app_url('policies/index.php'), $id > 0 ? 'Policy updated.' : 'Policy added.');
 
 

@@ -13,6 +13,9 @@ require_once __DIR__ . '/../includes/payroll_helper.php';
 requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('dashboard.php'));
     exit;
 }
@@ -20,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $employeeId = (int) ($_POST['employee_id'] ?? 0);
 $emp = $employeeId > 0 ? getEmployeeById($employeeId) : null;
 if (!$emp) {
-    die('Employee not found.');
+    ajaxStop('Employee not found.');
 }
 
 $payType = (($emp['pay_type'] ?? 'Salary') === 'Jobwork') ? 'Jobwork' : 'Salary';
@@ -77,5 +80,5 @@ if ($payType === 'Jobwork') {
 }
 
 $conn->close();
-header('Location: ' . app_url('employees/salary.php?id=' . $employeeId . '&msg=saved'));
-exit;
+ajaxDone('Salary details saved.', app_url('employees/salary.php?id=' . $employeeId));
+redirectWithToast(app_url('employees/salary.php?id=' . $employeeId), 'Salary details saved.');

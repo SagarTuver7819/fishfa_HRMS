@@ -11,6 +11,9 @@ require_once __DIR__ . '/../includes/permission_helper.php';
 requireAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('users/index.php'));
     exit;
 }
@@ -28,11 +31,14 @@ $data = [
 
 $result = saveStaffUser($data, $id);
 if (!$result['ok']) {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Save failed.')]);
+    }
     $_SESSION['staff_user_form'] = ['error' => $result['error'], 'data' => $data];
     $q = $id > 0 ? ('?id=' . $id) : '';
     header('Location: ' . app_url('users/edit.php' . $q));
     exit;
 }
 
-header('Location: ' . app_url('users/index.php?msg=' . ($id > 0 ? 'updated' : 'added')));
-exit;
+ajaxDone($id > 0 ? 'Staff user updated.' : 'Staff user created.', app_url('users/index.php'));
+redirectWithToast(app_url('users/index.php'), $id > 0 ? 'Staff user updated.' : 'Staff user created.');

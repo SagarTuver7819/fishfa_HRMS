@@ -3,6 +3,9 @@ require_once __DIR__ . '/../_bootstrap.php';
 require_once __DIR__ . '/../../includes/unit_scope.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('contractor/operations/index.php'));
     exit;
 }
@@ -29,7 +32,7 @@ if (!$itemsIn && isset($_POST['items']) && is_array($_POST['items'])) {
 }
 
 if (!isset($ops[$operation]) || $employeeId <= 0 || $month < 1 || $month > 12 || $year < 2000) {
-    die('Operation, employee, month and year are required. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Operation, employee, month and year are required. <a href="javascript:history.back()">Go Back</a>');
 }
 
 $conn = getDBConnection();
@@ -42,7 +45,7 @@ $jwOk = $jw->get_result()->fetch_assoc();
 $jw->close();
 if (!$jwOk) {
     $conn->close();
-    die('Select a Jobwork employee from Join Employee. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Select a Jobwork employee from Join Employee. <a href="javascript:history.back()">Go Back</a>');
 }
 
 $dupSql = 'SELECT id FROM contractor_operation_sheets WHERE employee_id=? AND operation=? AND month_no=? AND year_no=? AND status=1 AND id<>? LIMIT 1';
@@ -53,7 +56,7 @@ $exists = $dup->get_result()->fetch_assoc();
 $dup->close();
 if ($exists) {
     $conn->close();
-    die('This employee already has a rate list for that operation / month / year. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('This employee already has a rate list for that operation / month / year. <a href="javascript:history.back()">Go Back</a>');
 }
 
 $productsById = [];
@@ -111,7 +114,7 @@ foreach ((array) $itemsIn as $it) {
 
 if (!$built) {
     $conn->close();
-    die('Add at least one product with a selection. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Add at least one product with a selection. <a href="javascript:history.back()">Go Back</a>');
 }
 
 if ($id > 0) {
@@ -134,7 +137,7 @@ if ($id > 0) {
 
 if (!$ok || $id <= 0) {
     $conn->close();
-    die('Save failed: ' . htmlspecialchars($error ?: 'unknown') . ' <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Save failed: ' . htmlspecialchars($error ?: 'unknown') . ' <a href="javascript:history.back()">Go Back</a>');
 }
 
 $ins = $conn->prepare('INSERT INTO contractor_operation_items (sheet_id, product_id, grade_id, rate, ot_rate, rejection_rate, days_json, total_qty, total_r, total_amount, sort_order) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
@@ -158,5 +161,5 @@ foreach ($built as $b) {
 $ins->close();
 $conn->close();
 
-header('Location: ' . app_url('contractor/operations/index.php?msg=' . ((int) ($_POST['id'] ?? 0) > 0 ? 'updated' : 'added')));
-exit;
+ajaxDone(((int) ($_POST['id'] ?? 0) > 0) ? 'Rate list updated.' : 'Rate list added.', app_url('contractor/operations/index.php'));
+redirectWithToast(app_url('contractor/operations/index.php'), ((int) ($_POST['id'] ?? 0) > 0) ? 'Rate list updated.' : 'Rate list added.');

@@ -27,13 +27,11 @@ if (!$result['ok']) {
     if ($wantsJson) {
         jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Save failed.')]);
     }
-    header('Location: ' . app_url('roles/department_heads.php?msg=error&err=' . rawurlencode($result['error'] ?? 'Save failed.')));
-    exit;
+    redirectWithToast(app_url('roles/department_heads.php'), (string) ($result['error'] ?? 'Save failed.'), 'error');
 }
 
 if ($wantsJson) {
     jsonResponse(['ok' => true, 'message' => 'Department head saved.']);
 }
 
-header('Location: ' . app_url('roles/department_heads.php?msg=saved'));
-exit;
+redirectWithToast(app_url('roles/department_heads.php'), 'Department head saved.');

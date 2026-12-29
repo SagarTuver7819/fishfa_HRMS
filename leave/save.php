@@ -17,6 +17,9 @@ $deptId = (int) ($_POST['department_id'] ?? 0);
 $redirect = app_url('leave/index.php?department_id=' . $deptId);
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . $redirect);
     exit;
 }
@@ -37,24 +40,36 @@ if ($selfApply) {
 }
 
 if ($employeeId <= 0) {
-    header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode('Select employee.'));
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'Select employee.']);
+    }
+    redirectWithToast($redirect, 'Select employee.', 'error');
     exit;
 }
 
 $emp = getEmployeeById($employeeId);
 if (!$emp) {
-    header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode('Employee not found.'));
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'Employee not found.']);
+    }
+    redirectWithToast($redirect, 'Employee not found.', 'error');
     exit;
 }
 $empDept = (int) ($emp['department_id'] ?? 0);
 if (!canAccess('leave', 'add', $empDept) && !$selfApply) {
-    header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode('Not allowed for this department.'));
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'Not allowed for this department.']);
+    }
+    redirectWithToast($redirect, 'Not allowed for this department.', 'error');
     exit;
 }
 if (isDeptHeadRole()) {
     $headed = array_map('intval', $_SESSION['headed_department_ids'] ?? []);
     if (!in_array($empDept, $headed, true)) {
-        header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode('Not allowed for this department.'));
+        if (requestWantsJson()) {
+            jsonResponse(['ok' => false, 'error' => 'Not allowed for this department.']);
+        }
+        redirectWithToast($redirect, 'Not allowed for this department.', 'error');
         exit;
     }
 }
@@ -75,10 +90,12 @@ try {
         'applied_by' => (int) ($_SESSION['user_id'] ?? 0),
     ]);
     $conn->close();
-    header('Location: ' . app_url('leave/index.php?department_id=' . $empDept . '&msg=applied'));
-    exit;
+    ajaxDone('Leave applied.', app_url('leave/index.php?department_id=' . $empDept));
+    redirectWithToast(app_url('leave/index.php?department_id=' . $empDept), 'Leave applied.');
 } catch (Throwable $e) {
     $conn->close();
-    header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode($e->getMessage()));
-    exit;
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => $e->getMessage()]);
+    }
+    redirectWithToast($redirect, $e->getMessage(), 'error');
 }

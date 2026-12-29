@@ -12,6 +12,9 @@ require_once __DIR__ . '/../includes/attendance_helper.php';
 requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('attendance/manual.php'));
     exit;
 }
@@ -38,7 +41,10 @@ if (!$cells && isset($_POST['cells']) && is_array($_POST['cells'])) {
 }
 
 if ($month < 1 || $month > 12 || $year < 2000) {
-    header('Location: ' . app_url('attendance/manual.php?msg=error'));
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'Invalid month or year.']);
+    }
+    redirectWithToast(app_url('attendance/manual.php'), 'Invalid month or year.', 'error');
     exit;
 }
 
@@ -53,10 +59,10 @@ $redirectQs = static function ($extra = []) use ($deptId, $month, $year, $shiftI
 };
 
 if (!$cells) {
-    header('Location: ' . app_url('attendance/manual.php?' . $redirectQs([
-        'msg' => 'error',
-        'err' => 'nocells',
-    ])));
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'No cells changed.']);
+    }
+    redirectWithToast(app_url('attendance/manual.php?' . $redirectQs()), 'No cells changed.', 'error');
     exit;
 }
 
@@ -139,8 +145,8 @@ if (function_exists('ensurePayrollDiaryFromAttendance')) {
 
 $conn->close();
 
-header('Location: ' . app_url('attendance/manual.php?' . $redirectQs([
-    'msg' => 'saved',
-    'count' => $saved,
-])));
-exit;
+ajaxDone('Manual attendance saved for ' . (int) $saved . ' day cell(s).');
+redirectWithToast(
+    app_url('attendance/manual.php?' . $redirectQs()),
+    'Manual attendance saved for ' . (int) $saved . ' day cell(s).'
+);

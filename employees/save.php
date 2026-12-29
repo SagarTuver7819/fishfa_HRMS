@@ -22,7 +22,7 @@ if (function_exists('isSystemAdminUser') && isSystemAdminUser()) {
     }
 }
 if ($sessionCompanyId <= 0) {
-    die('No company selected. Please log in again. <a href="' . htmlspecialchars(app_url('index.php')) . '">Login</a>');
+    ajaxStop('No company selected. Please log in again. <a href="' . htmlspecialchars(app_url('index.php')) . '">Login</a>');
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -113,7 +113,7 @@ $overtimeBen   = ($_POST['overtime_benefits'] ?? 'No') === 'Yes' ? 'Yes' : 'No';
 
 if ($bankAccount !== '' || $bankAccountConfirm !== '') {
     if ($bankAccount !== $bankAccountConfirm) {
-        die('Bank Account Number and Confirm Account Number do not match. <a href="javascript:history.back()">Go Back</a>');
+        ajaxStop('Bank Account Number and Confirm Account Number do not match. <a href="javascript:history.back()">Go Back</a>');
     }
 }
 
@@ -135,7 +135,7 @@ if ($shiftId > 0) {
 
 $unitScope = unitScopeCurrent();
 if ($unitScope !== null && $unitScope['unit_id'] <= 0) {
-    die('No unit is assigned to your employee record. Contact Admin.');
+    ajaxStop('No unit is assigned to your employee record. Contact Admin.');
 }
 if ($unitScope !== null && $id > 0) {
     $currentEmp = getEmployeeById($id);
@@ -174,11 +174,11 @@ if ($reportingId === -1 && $unitScope !== null) {
 $salary = ($salary === '') ? null : $salary;
 
 if ($departmentId <= 0 || $employeeName === '') {
-    die('Department and Employee Name are required. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Department and Employee Name are required. <a href="javascript:history.back()">Go Back</a>');
 }
 
 if (!getDepartmentById($departmentId)) {
-    die('Selected department is not valid. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Selected department is not valid. <a href="javascript:history.back()">Go Back</a>');
 }
 
 $conn = getDBConnection();
@@ -189,7 +189,7 @@ if ($empCode === '') {
 }
 if (!preg_match('/^[A-Z0-9][A-Z0-9\-_\/]{0,29}$/i', $empCode)) {
     $conn->close();
-    die('Employee code is invalid. Use letters, numbers, - or /. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Employee code is invalid. Use letters, numbers, - or /. <a href="javascript:history.back()">Go Back</a>');
 }
 if (!isEmployeeCodeUnique($conn, $empCode, $id)) {
     $dup = findEmployeeByCode($conn, $empCode, $id);
@@ -203,7 +203,7 @@ if (!isEmployeeCodeUnique($conn, $empCode, $id)) {
         $dupMsg .= ' (inactive/deleted employee)';
     }
     $dupMsg .= '. Click refresh on the code field to get the next available code.';
-    die($dupMsg . ' <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop($dupMsg . ' <a href="javascript:history.back()">Go Back</a>');
 }
 
 $createdBy = (int) ($_SESSION['user_id'] ?? 0);
@@ -233,7 +233,7 @@ if ($id > 0) {
     $oldStmt->close();
     if (!$oldRow) {
         $conn->close();
-        die('Employee not found for this company. <a href="javascript:history.back()">Go Back</a>');
+        ajaxStop('Employee not found for this company. <a href="javascript:history.back()">Go Back</a>');
     }
     $oldCompanyId = (int) ($oldRow['company_id'] ?? 0);
     if (function_exists('isSystemAdminUser') && isSystemAdminUser()) {
@@ -365,7 +365,7 @@ $stmt->close();
 
 if (!$ok) {
     $conn->close();
-    die('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
 }
 
 if ($unitScope !== null && $savedId > 0) {
@@ -414,7 +414,7 @@ if ($savedId > 0) {
         $photoFile = applyEmployeeDocumentUpload('photo_file', $savedId, 'photo', $oldPhotoFile);
     } catch (RuntimeException $ex) {
         $conn->close();
-        die('Employee saved, but attachment failed: ' . htmlspecialchars($ex->getMessage()) . ' <a href="javascript:history.back()">Go Back</a>');
+        ajaxStop('Employee saved, but attachment failed: ' . htmlspecialchars($ex->getMessage()) . ' <a href="javascript:history.back()">Go Back</a>');
     }
     if ($aadharFile !== $oldAadharFile || $panFile !== $oldPanFile || $photoFile !== $oldPhotoFile) {
         $fileStmt = $conn->prepare('UPDATE employees SET aadhar_file = ?, pan_file = ?, photo_file = ? WHERE id = ?');
@@ -555,10 +555,14 @@ $fromContractor = (($_POST['from'] ?? '') === 'contractor');
 // After ADD → list with toaster
 // After EDIT → details page with toaster
 if ($fromContractor) {
-    header('Location: ' . app_url('contractor/employees/index.php?msg=' . ($id > 0 ? 'updated' : 'added')));
+    $saveRedirect = app_url('contractor/employees/index.php');
+    $saveMessage = $id > 0 ? 'Employee updated successfully.' : 'Employee added successfully.';
 } elseif ($id > 0) {
-    header('Location: ' . app_url('employees/view.php?id=' . $id . '&msg=updated'));
+    $saveRedirect = app_url('employees/view.php?id=' . $id);
+    $saveMessage = 'Employee updated successfully.';
 } else {
-    header('Location: ' . app_url('employees/index.php?department_id=' . $departmentId . '&msg=added'));
+    $saveRedirect = app_url('employees/index.php?department_id=' . $departmentId);
+    $saveMessage = 'Employee added successfully.';
 }
-exit;
+ajaxDone($saveMessage, $saveRedirect);
+redirectWithToast($saveRedirect, $saveMessage);

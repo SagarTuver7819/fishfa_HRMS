@@ -69,7 +69,7 @@ while ($row = $res->fetch_assoc()) {
         htmlspecialchars($label),
         '<div class="action-links" onclick="event.stopPropagation();">'
         . '<a href="' . htmlspecialchars(app_url('masters/sub_departments/edit.php?id=' . $id)) . '" class="action-btn edit" title="Edit"><i class="fa-solid fa-pen"></i></a>'
-        . '<a href="' . htmlspecialchars(app_url('masters/sub_departments/delete.php?id=' . $id)) . '" class="action-btn delete btn-delete" data-name="' . htmlspecialchars($label) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
+        . '<a href="' . htmlspecialchars(app_url('masters/sub_departments/delete.php?id=' . $id)) . '" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="' . htmlspecialchars($label) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
         . '</div>',
     ];
 }

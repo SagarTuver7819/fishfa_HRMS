@@ -54,7 +54,7 @@ function emVal($row, $key, $default = '')
             <h1><?php echo $row ? 'Edit' : 'Add'; ?> Contractor Employment Details</h1>
             <p>Job posting for a contractor employee</p>
         </div>
-        <form method="POST" action="<?php echo app_url('contractor/employment/save.php'); ?>" class="employee-form" autocomplete="off">
+        <form method="POST" action="<?php echo app_url('contractor/employment/save.php'); ?>" class="employee-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
             <div class="form-section">
                 <h3><i class="fa-solid fa-briefcase"></i> Employment</h3>

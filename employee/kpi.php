@@ -17,13 +17,13 @@ kpiModuleGuard();
 
 $empId = (int) ($_SESSION['employee_id'] ?? 0);
 if ($empId <= 0 || !isEmployee()) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
 $emp = getEmployeeById($empId);
 if (!$emp) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
@@ -309,18 +309,7 @@ if (isset($_GET['msg'])) {
     </div>
 </main>
 
-<?php
-$extraJs = [
-    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
-];
-require_once __DIR__ . '/../includes/footer.php';
-?>
-<?php if ($toast !== ''): ?>
-<script>
-toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right' };
-toastr[<?php echo json_encode($toastType); ?>](<?php echo json_encode($toast); ?>);
-</script>
-<?php endif; ?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>
 <script>
 (function () {
     var form = document.getElementById('kpiFillForm');

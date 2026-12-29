@@ -27,10 +27,17 @@ $lock = getSalaryRegisterLockById($lockId);
 $back = $lock ? payrollLockRegisterUrl($lock) : 'payroll/approvals.php?';
 $res = payrollApprovalAct($lockId, $action, $remarks);
 
-$sep = strpos($back, '?') === false ? '?' : '&';
+$backUrl = app_url($back);
 if (!empty($res['ok'])) {
-    header('Location: ' . app_url($back . $sep . 'lock_msg=' . urlencode('appr_' . $res['status'])));
-} else {
-    header('Location: ' . app_url($back . $sep . 'lock_msg=error&lock_err=' . urlencode($res['error'] ?? 'Action failed')));
+    $status = (string) ($res['status'] ?? '');
+    $note = 'Approval updated.';
+    if ($status === 'pending_accounts') {
+        $note = 'Checked and approved. Sent to Accounts for final approval.';
+    } elseif ($status === 'approved') {
+        $note = 'Approved. NEFT sheet is now final.';
+    } elseif ($status === 'sent_back') {
+        $note = 'Sent back to Payroll Manager. Register is unlocked for correction.';
+    }
+    redirectWithToast($backUrl, $note);
 }
-exit;
+redirectWithToast($backUrl, (string) ($res['error'] ?? 'Action failed'), 'error');

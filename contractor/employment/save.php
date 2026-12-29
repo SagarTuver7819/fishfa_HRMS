@@ -3,6 +3,9 @@ require_once __DIR__ . '/../_bootstrap.php';
 require_once __DIR__ . '/../../includes/unit_scope.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('contractor/employment/index.php'));
     exit;
 }
@@ -33,7 +36,7 @@ $shiftId = (int) ($_POST['shift_id'] ?? 0);
 $outdoor = (($_POST['outdoor_attendance'] ?? 'No') === 'Yes') ? 'Yes' : 'No';
 
 if ($employeeId <= 0 || $designation === '' || $deptId <= 0 || $doj === '' || $shiftId <= 0) {
-    die('Employee, designation, department, joining date and shift are required. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Employee, designation, department, joining date and shift are required. <a href="javascript:history.back()">Go Back</a>');
 }
 
 $conn = getDBConnection();
@@ -48,7 +51,7 @@ $jwOk = $jw->get_result()->fetch_assoc();
 $jw->close();
 if (!$jwOk) {
     $conn->close();
-    die('Select a Jobwork employee from Join Employee. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Select a Jobwork employee from Join Employee. <a href="javascript:history.back()">Go Back</a>');
 }
 
 if ($id > 0) {
@@ -106,7 +109,7 @@ $error = $stmt->error;
 $stmt->close();
 $conn->close();
 if (!$ok) {
-    die('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
 }
-header('Location: ' . app_url('contractor/employment/index.php?msg=' . ($id > 0 ? 'updated' : 'added')));
-exit;
+ajaxDone($id > 0 ? 'Employment details updated.' : 'Employment details added.', app_url('contractor/employment/index.php'));
+redirectWithToast(app_url('contractor/employment/index.php'), $id > 0 ? 'Employment details updated.' : 'Employment details added.');

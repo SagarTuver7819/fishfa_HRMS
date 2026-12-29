@@ -58,8 +58,6 @@ if ($wantsJson) {
 }
 
 if ($id <= 0) {
-    header('Location: ' . app_url('roles/permissions.php?role_id=' . $newId . '&msg=added'));
-    exit;
+    redirectWithToast(app_url('roles/permissions.php?role_id=' . $newId), 'Role created.');
 }
-header('Location: ' . app_url('roles/index.php?msg=' . $msg));
-exit;
+redirectWithToast(app_url('roles/index.php'), 'Role updated.');

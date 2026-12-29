@@ -15,7 +15,7 @@ ensureRoleTables();
 $id = (int) ($_GET['id'] ?? 0);
 $row = $id > 0 ? getStaffUserById($id) : null;
 if ($id > 0 && !$row) {
-    header('Location: ' . app_url('users/index.php?msg=error&err=' . rawurlencode('User not found.')));
+    redirectWithToast(app_url('users/index.php'), 'User not found.', 'error');
     exit;
 }
 
@@ -86,7 +86,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="alert alert-danger" style="margin-bottom:14px;"><?php echo htmlspecialchars($formError); ?></div>
         <?php endif; ?>
 
-        <form method="POST" action="<?php echo app_url('users/save.php'); ?>" class="employee-form" autocomplete="off">
+        <form method="POST" action="<?php echo app_url('users/save.php'); ?>" class="employee-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
 
             <div class="form-grid form-grid-2">

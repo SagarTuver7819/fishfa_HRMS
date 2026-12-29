@@ -40,6 +40,7 @@
     var backdrop = modal.querySelector('.confirm-modal-backdrop');
     var pendingHref = null;
     var pendingCb = null;
+    var pendingAjaxBtn = null;
     var defaultTitle = 'Are you sure?';
     var defaultYesHtml = '<i class="fa-solid fa-trash-can"></i> Yes, Delete';
 
@@ -49,6 +50,7 @@
         document.body.classList.remove('confirm-modal-open');
         pendingHref = null;
         pendingCb = null;
+        pendingAjaxBtn = null;
         if (titleEl) titleEl.textContent = defaultTitle;
         if (yesBtn) yesBtn.innerHTML = defaultYesHtml;
         var iconEl = modal.querySelector('.confirm-modal-icon i');
@@ -60,6 +62,7 @@
         opts = opts || {};
         pendingHref = opts.href || null;
         pendingCb = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+        pendingAjaxBtn = opts.ajaxBtn || null;
 
         if (titleEl) titleEl.textContent = opts.title || defaultTitle;
         if (msgEl) msgEl.textContent = opts.message || 'Are you sure you want to delete this record?';
@@ -105,10 +108,12 @@
 
         var name = btn.getAttribute('data-name') || 'this record';
         var href = btn.getAttribute('href');
-        if (!href) return;
+        var ajaxDelete = btn.classList.contains('js-ajax-delete') || btn.getAttribute('data-ajax') === '1';
+        if (!href && !ajaxDelete) return;
 
         openModal({
-            href: href,
+            href: ajaxDelete ? null : href,
+            ajaxBtn: ajaxDelete ? btn : null,
             message: 'Are you sure you want to delete "' + name + '"? This action cannot be undone.',
             title: 'Are you sure?',
             yesLabel: 'Yes, Delete'
@@ -138,8 +143,11 @@
         yesBtn.addEventListener('click', function () {
             var href = pendingHref;
             var cb = pendingCb;
+            var ajaxBtn = pendingAjaxBtn;
             closeModal();
-            if (href) {
+            if (ajaxBtn && window.HrmsAjax && typeof window.HrmsAjax.deleteRecord === 'function') {
+                window.HrmsAjax.deleteRecord(ajaxBtn);
+            } else if (href) {
                 window.location.href = href;
             } else if (typeof cb === 'function') {
                 cb();

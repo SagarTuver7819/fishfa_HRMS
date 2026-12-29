@@ -28,7 +28,7 @@ $deptId = (int) ($emp['department_id'] ?? 0);
 $sessionEmpId = (int) ($_SESSION['employee_id'] ?? 0);
 $isOwn = $sessionEmpId > 0 && $sessionEmpId === $id;
 if (isOfficeStaffRole() && $isOwn) {
-    header('Location: ' . app_url('employees/view.php?id=' . $id . '&msg=denied'));
+    redirectWithToast(app_url('employees/view.php?id=' . $id), 'Access denied.', 'error');
     exit;
 }
 if (!canAccess('employees', 'edit', $deptId) && !isAdmin() && !isHR()) {

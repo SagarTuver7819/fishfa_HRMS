@@ -56,5 +56,5 @@ foreach ($ids as $i => $eid) {
 $stmt->close();
 $conn->close();
 
-header('Location: ' . app_url('payroll/diary.php?department_id=' . $deptId . '&month=' . $month . '&year=' . $year . '&msg=saved'));
+redirectWithToast(app_url('payroll/diary.php?department_id=' . $deptId . '&month=' . $month . '&year=' . $year), 'Salary diary saved.');
 exit;

@@ -20,13 +20,13 @@ if (empty($_SESSION['role_code']) && !empty($_SESSION['custom_role_id'])) {
 
 $empId = (int) ($_SESSION['employee_id'] ?? 0);
 if ($empId <= 0 || !isEmployee()) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
 $emp = getEmployeeById($empId);
 if (!$emp) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 

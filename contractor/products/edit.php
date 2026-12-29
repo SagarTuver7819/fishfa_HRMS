@@ -34,7 +34,7 @@ $currentOp = (string) ($row['operation'] ?? '');
             <h1><?php echo $row ? 'Edit Product' : 'Add Product'; ?></h1>
             <p>Rate, OT rate and Rejection rate drive Operations Rate List amounts</p>
         </div>
-        <form method="POST" action="<?php echo app_url('contractor/products/save.php'); ?>" class="employee-form" autocomplete="off">
+        <form method="POST" action="<?php echo app_url('contractor/products/save.php'); ?>" class="employee-form js-ajax-form" autocomplete="off">
             <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
             <div class="form-section">
                 <h3><i class="fa-solid fa-box"></i> Details</h3>

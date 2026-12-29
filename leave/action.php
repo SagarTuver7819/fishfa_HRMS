@@ -45,7 +45,7 @@ if ($id > 0) {
 
 if (!$row) {
     $conn->close();
-    header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode('Leave request not found.'));
+    redirectWithToast($redirect, 'Leave request not found.', 'error');
     exit;
 }
 
@@ -55,21 +55,19 @@ requireAccess('leave', 'edit', $requestDeptId);
 try {
     if ($do === 'approve') {
         leaveApproveRequest($conn, $id, $userId, 'Approved');
-        $msg = 'approved';
+        $msg = 'Leave approved.';
     } elseif ($do === 'reject') {
         leaveRejectRequest($conn, $id, $userId, 'Rejected');
-        $msg = 'rejected';
+        $msg = 'Leave rejected.';
     } elseif ($do === 'cancel') {
         leaveCancelApproved($conn, $id, $userId, 'Cancelled');
-        $msg = 'cancelled';
+        $msg = 'Leave cancelled.';
     } else {
         throw new RuntimeException('Invalid action.');
     }
     $conn->close();
-    header('Location: ' . $redirect . '&msg=' . $msg);
-    exit;
+    redirectWithToast($redirect, $msg);
 } catch (Throwable $e) {
     $conn->close();
-    header('Location: ' . $redirect . '&msg=error&err=' . rawurlencode($e->getMessage()));
-    exit;
+    redirectWithToast($redirect, $e->getMessage(), 'error');
 }

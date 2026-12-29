@@ -92,7 +92,6 @@ $sidebarActive = 'roles';
 $extraJs = [
     'assets/js/case_force.js',
     'assets/js/role_assign.js',
-    'assets/js/hrms_ajax.js',
 ];
 
 require_once __DIR__ . '/../includes/header.php';

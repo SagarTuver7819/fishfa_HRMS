@@ -726,6 +726,9 @@ function requireAccess($module, $action = 'view', $departmentId = 0)
     if (canAccess($module, $action, $departmentId)) {
         return;
     }
+    if (function_exists('requestWantsJson') && requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'You do not have permission for this action.'], 403);
+    }
     require_once __DIR__ . '/../config/app.php';
     if (!function_exists('isOfficeStaffRole')) {
         require_once __DIR__ . '/department_head_helper.php';
@@ -739,8 +742,7 @@ function requireAccess($module, $action = 'view', $departmentId = 0)
     } else {
         $dest = app_url('dashboard.php');
     }
-    header('Location: ' . $dest . (strpos($dest, '?') === false ? '?' : '&') . 'msg=denied');
-    exit;
+    redirectWithToast($dest, 'Access denied.', 'error');
 }
 
 /**

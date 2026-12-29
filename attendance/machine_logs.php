@@ -383,16 +383,3 @@ require_once __DIR__ . '/../includes/header.php';
 </main>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
-
-<script>
-(function () {
-    <?php if ($toast !== ''): ?>
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>(<?php echo json_encode($toast); ?>);
-    } else {
-        alert(<?php echo json_encode($toast); ?>);
-    }
-    <?php endif; ?>
-})();
-</script>

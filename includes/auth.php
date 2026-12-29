@@ -101,6 +101,9 @@ function requireStaff()
 {
     requireLogin();
     if (!isPortalUser()) {
+        if (requestWantsJson()) {
+            jsonResponse(['ok' => false, 'error' => 'Please login again.'], 401);
+        }
         require_once __DIR__ . '/../config/app.php';
         $_SESSION = [];
         if (session_status() === PHP_SESSION_ACTIVE) {

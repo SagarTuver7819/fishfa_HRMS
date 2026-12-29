@@ -314,7 +314,7 @@ if (isset($_GET['msg']) && $_GET['msg'] === 'saved') {
                 <div><h3>Update Status</h3><p>Application status &amp; HR remarks</p></div>
             </div>
             <div class="view-body">
-                <form method="POST" action="<?php echo app_url('recruitment/status_save.php'); ?>" class="employee-form">
+                <form method="POST" action="<?php echo app_url('recruitment/status_save.php'); ?>" class="employee-form js-ajax-form" data-reload="1">
                     <input type="hidden" name="id" value="<?php echo (int) $row['id']; ?>">
                     <div class="form-grid form-grid-2">
                         <div class="form-group">
@@ -390,9 +390,3 @@ if (isset($_GET['msg']) && $_GET['msg'] === 'saved') {
 $extraJs = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js'];
 require_once __DIR__ . '/../includes/footer.php';
 ?>
-<?php if ($toast !== ''): ?>
-<script>
-toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right' };
-toastr[<?php echo json_encode($toastType); ?>](<?php echo json_encode($toast); ?>);
-</script>
-<?php endif; ?>

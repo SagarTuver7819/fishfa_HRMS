@@ -377,7 +377,7 @@ function unitScopeGuardRequest()
     if ($denied) {
         require_once __DIR__ . '/../config/app.php';
         if (!headers_sent()) {
-            header('Location: ' . app_url('hr/dashboard.php?msg=denied'));
+            redirectWithToast(app_url('hr/dashboard.php'), 'Access denied.', 'error');
         }
         exit;
     }

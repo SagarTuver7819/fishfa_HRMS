@@ -14,7 +14,7 @@ ensureRoleTables();
 $id = (int) ($_GET['id'] ?? 0);
 $row = $id > 0 ? getRoleById($id) : null;
 if ($id > 0 && !$row) {
-    header('Location: ' . app_url('roles/index.php?msg=error&err=' . rawurlencode('Role not found.')));
+    redirectWithToast(app_url('roles/index.php'), 'Role not found.', 'error');
     exit;
 }
 
@@ -50,8 +50,6 @@ $pageTitle = $row ? 'Edit Role' : 'Add Role';
 $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
-$extraJs = ['assets/js/hrms_ajax.js'];
-
 require_once __DIR__ . '/../includes/header.php';
 ?>
 

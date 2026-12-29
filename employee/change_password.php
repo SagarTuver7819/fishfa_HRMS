@@ -11,7 +11,7 @@ require_once __DIR__ . '/../includes/department_head_helper.php';
 requireLogin();
 
 if (!isEmployee()) {
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $conn->close();
 
         if ($ok && $exists) {
-            header('Location: ' . app_url('employee/change_password.php?msg=updated'));
+            redirectWithToast(app_url('employee/change_password.php'), 'Password updated.');
             exit;
         }
         $error = 'Could not update password. Please try again.';
@@ -84,6 +84,7 @@ if ($error !== '') {
     $toastMsg = $error;
     $toastType = 'error';
 }
+$toast = $toastMsg;
 ?>
 
 <main class="dashboard-main">
@@ -128,22 +129,4 @@ if ($error !== '') {
     </div>
 </main>
 
-<?php if ($toastMsg !== ''): ?>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof toastr !== 'undefined') {
-        toastr.options = { closeButton: true, progressBar: true, timeOut: 3500 };
-        toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toastMsg); ?>');
-    } else {
-        alert(<?php echo json_encode($toastMsg); ?>);
-    }
-});
-</script>
-<?php endif; ?>
-
-<?php
-$extraJs = [
-    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
-];
-require_once __DIR__ . '/../includes/footer.php';
-?>
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

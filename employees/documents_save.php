@@ -26,7 +26,7 @@ $userId = (int) ($_SESSION['user_id'] ?? 0);
 $redirect = app_url('employees/view.php?id=' . max(0, $employeeId) . '&tab=documents');
 
 if ($employeeId <= 0 || !isset(employeeRelatedDocumentTypes()[$docType])) {
-    header('Location: ' . $redirect . '&msg=doc_invalid');
+    redirectWithToast($redirect, 'Invalid document type.', 'error');
     exit;
 }
 
@@ -41,19 +41,19 @@ $isOwn = $sessionEmpId > 0 && $sessionEmpId === $employeeId;
 $canStaffEdit = isAdmin() || isHR() || canAccess('employees', 'edit', $deptId);
 
 if (!$isOwn && !$canStaffEdit) {
-    header('Location: ' . $redirect . '&msg=doc_denied');
+    redirectWithToast($redirect, 'You do not have permission to update this document.', 'error');
     exit;
 }
 
 if (isOfficeStaffRole() && !$isOwn) {
-    header('Location: ' . $redirect . '&msg=doc_denied');
+    redirectWithToast($redirect, 'You do not have permission to update this document.', 'error');
     exit;
 }
 
 try {
     ensureEmployeeRelatedDocumentsTables();
     if (!isset($_FILES['document_file'])) {
-        header('Location: ' . $redirect . '&msg=doc_missing');
+        redirectWithToast($redirect, 'Please choose a file to upload.', 'error');
         exit;
     }
     $path = saveEmployeeRelatedDocumentFile($_FILES['document_file'], $employeeId, $docType);
@@ -62,10 +62,9 @@ try {
     // Notify Admin/HR when employee (or anyone) completes a document upload
     notifyStaffEmployeeDocumentUploaded($employeeId, $docType, $userId);
 
-    header('Location: ' . $redirect . '&msg=doc_saved');
+    redirectWithToast($redirect, 'Document uploaded successfully.');
     exit;
 } catch (Throwable $e) {
-    $msg = rawurlencode($e->getMessage());
-    header('Location: ' . $redirect . '&msg=doc_error&err=' . $msg);
+    redirectWithToast($redirect, $e->getMessage(), 'error');
     exit;
 }

@@ -113,7 +113,7 @@ require_once __DIR__ . '/../includes/header.php';
         </form>
 
         <?php if ($emp): ?>
-        <form method="POST" action="<?php echo app_url('payroll/structure_save.php'); ?>" class="employee-form" id="structureForm">
+        <form method="POST" action="<?php echo app_url('payroll/structure_save.php'); ?>" class="employee-form js-ajax-form" id="structureForm">
             <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
             <input type="hidden" name="employee_id" value="<?php echo $employeeId; ?>">
 

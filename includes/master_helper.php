@@ -941,7 +941,7 @@ function masterAjaxListJson(array $config)
         }
         $item[] = '<div class="action-links" onclick="event.stopPropagation();">'
             . '<a href="' . htmlspecialchars($editUrl) . '" class="action-btn edit" title="Edit"><i class="fa-solid fa-pen"></i></a>'
-            . '<a href="' . htmlspecialchars($delUrl) . '" class="action-btn delete btn-delete" data-name="' . htmlspecialchars((string) $label) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
+            . '<a href="' . htmlspecialchars($delUrl) . '" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="' . htmlspecialchars((string) $label) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
             . '</div>';
 
         $data[] = $item;

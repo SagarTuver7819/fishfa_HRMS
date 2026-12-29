@@ -3,6 +3,13 @@
  * Common Footer
  */
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/ajax_helper.php';
+$flashToast = takeFlashToast();
+if ($flashToast) {
+    $toast = $flashToast['message'];
+    $toastType = $flashToast['type'];
+    $skipFooterToast = false;
+}
 ?>
 <?php if (!empty($useSidebar)): ?>
         </div><!-- /.app-content -->
@@ -48,8 +55,11 @@ require_once __DIR__ . '/../config/app.php';
     <?php if (!empty($extraJs) && is_array($extraJs)): ?>
         <?php foreach ($extraJs as $js): ?>
             <?php
-            // jQuery already loaded globally above — skip duplicates
+            // jQuery, toastr and hrms_ajax already load once below — skip duplicates
             if (strpos($js, 'jquery') !== false && strpos($js, 'dataTables') === false) {
+                continue;
+            }
+            if (strpos($js, 'toastr') !== false || strpos($js, 'hrms_ajax.js') !== false) {
                 continue;
             }
             $src = (strpos($js, 'http') === 0) ? $js : app_url($js);
@@ -63,7 +73,8 @@ require_once __DIR__ . '/../config/app.php';
         <?php endforeach; ?>
     <?php endif; ?>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-    <?php if (!empty($toast)): ?>
+    <script src="<?php echo app_url('assets/js/hrms_ajax.js'); ?>?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/hrms_ajax.js'); ?>"></script>
+    <?php if (!empty($toast) && empty($skipFooterToast)): ?>
     <script>
     (function () {
         function showPageToast() {

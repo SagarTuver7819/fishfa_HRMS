@@ -44,8 +44,7 @@ if (!$result['ok']) {
     if ($wantsJson) {
         jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Save failed.')]);
     }
-    header('Location: ' . app_url('roles/permissions.php?' . $q . '&msg=error&err=' . rawurlencode($result['error'] ?? 'Save failed.')));
-    exit;
+    redirectWithToast(app_url('roles/permissions.php?' . $q), (string) ($result['error'] ?? 'Save failed.'), 'error');
 }
 
 if ($wantsJson) {
@@ -55,5 +54,4 @@ if ($wantsJson) {
     ]);
 }
 
-header('Location: ' . app_url('roles/permissions.php?' . $q . '&msg=perms'));
-exit;
+redirectWithToast(app_url('roles/permissions.php?' . $q), 'Permissions saved for this role & department.');

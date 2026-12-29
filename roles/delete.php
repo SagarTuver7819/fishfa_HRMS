@@ -17,13 +17,11 @@ if (!$result['ok']) {
     if ($wantsJson) {
         jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Delete failed.')]);
     }
-    header('Location: ' . app_url('roles/index.php?msg=error&err=' . rawurlencode($result['error'] ?? 'Delete failed.')));
-    exit;
+    redirectWithToast(app_url('roles/index.php'), (string) ($result['error'] ?? 'Delete failed.'), 'error');
 }
 
 if ($wantsJson) {
     jsonResponse(['ok' => true, 'message' => 'Role deleted.']);
 }
 
-header('Location: ' . app_url('roles/index.php?msg=deleted'));
-exit;
+redirectWithToast(app_url('roles/index.php'), 'Role deleted.');

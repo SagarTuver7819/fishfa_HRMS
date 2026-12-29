@@ -77,7 +77,7 @@ $basic = (float) ($emp['decided_salary'] ?? 0);
         <?php endif; ?>
 
         <?php $canEditSalary = unitScopeCanWrite('employees', 'edit'); ?>
-        <form method="POST" action="<?php echo app_url('employees/salary_save.php'); ?>" class="employee-form">
+        <form method="POST" action="<?php echo app_url('employees/salary_save.php'); ?>" class="employee-form js-ajax-form" data-reload="1">
             <?php if (!$canEditSalary): ?><fieldset disabled style="border:0;margin:0;padding:0;min-width:0;"><?php endif; ?>
             <input type="hidden" name="employee_id" value="<?php echo $id; ?>">
             <input type="hidden" name="pay_type" value="<?php echo htmlspecialchars($payType); ?>">

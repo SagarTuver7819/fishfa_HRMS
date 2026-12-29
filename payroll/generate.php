@@ -52,6 +52,7 @@ $extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min
 
 require_once __DIR__ . '/../includes/header.php';
 
+$skipFooterToast = true;
 $toast = '';
 if (isset($_GET['msg']) && $_GET['msg'] === 'generated') {
     $toast = 'Salary generated for this month.';

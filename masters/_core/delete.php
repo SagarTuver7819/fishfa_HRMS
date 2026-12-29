@@ -6,10 +6,10 @@
 
 require_once __DIR__ . '/bootstrap.php';
 
-$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+$id = requestRecordId();
 if ($id > 0) {
     softDeleteMasterRow($master['table'], $id);
 }
 
-header('Location: ' . $masterListUrl . '?msg=deleted');
-exit;
+ajaxDone($master['singular'] . ' deleted successfully.');
+redirectWithToast($masterListUrl, $master['singular'] . ' deleted successfully.');

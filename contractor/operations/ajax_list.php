@@ -101,7 +101,7 @@ while ($row = $res->fetch_assoc()) {
         . '<a href="' . htmlspecialchars(app_url('contractor/operations/print_sheet.php?id=' . $sid)) . '" class="action-btn print" title="Print PDF" target="_blank"><i class="fa-solid fa-print"></i></a>'
         . '<a href="' . htmlspecialchars(app_url('contractor/operations/print_sheet.php?id=' . $sid . '&format=excel')) . '" class="action-btn excel" title="Excel"><i class="fa-solid fa-file-excel"></i></a>'
         . '<a href="' . htmlspecialchars(app_url('contractor/operations/generate.php?id=' . $sid)) . '" class="action-btn salary" title="' . htmlspecialchars($genLabel) . '"><i class="fa-solid fa-indian-rupee-sign"></i></a>'
-        . '<a href="' . htmlspecialchars(app_url('contractor/operations/delete.php?id=' . $sid)) . '" class="action-btn delete btn-delete" data-name="' . htmlspecialchars($row['employee_code'] . ' ' . $row['operation']) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
+        . '<a href="' . htmlspecialchars(app_url('contractor/operations/delete.php?id=' . $sid)) . '" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="' . htmlspecialchars($row['employee_code'] . ' ' . $row['operation']) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
         . '</div>';
     $data[] = [
         $sr,

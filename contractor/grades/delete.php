@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/../_bootstrap.php';
 
-$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+$id = requestRecordId();
 if ($id > 0) {
     $conn = getDBConnection();
     $stmt = $conn->prepare('UPDATE contractor_grades SET status = 0 WHERE id = ?');
@@ -10,5 +10,5 @@ if ($id > 0) {
     $stmt->close();
     $conn->close();
 }
-header('Location: ' . app_url('contractor/grades/index.php?msg=deleted'));
-exit;
+ajaxDone('Grade deleted.');
+redirectWithToast(app_url('contractor/grades/index.php'), 'Grade deleted.');

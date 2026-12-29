@@ -12,6 +12,9 @@ require_once __DIR__ . '/../../includes/company_content_helper.php';
 requireAccess('masters', 'edit');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('masters/company_vision/index.php'));
     exit;
 }
@@ -27,8 +30,10 @@ $body = [
 
 $res = saveCompanyContent('vision', $title, $body, (int) ($_SESSION['user_id'] ?? 0));
 if (!$res['ok']) {
-    header('Location: ' . app_url('masters/company_vision/index.php?msg=error&err=' . urlencode($res['error'] ?? 'Save failed')));
-    exit;
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => (string) ($res['error'] ?? 'Save failed')]);
+    }
+    redirectWithToast(app_url('masters/company_vision/index.php'), (string) ($res['error'] ?? 'Save failed'), 'error');
 }
-header('Location: ' . app_url('masters/company_vision/index.php?msg=saved'));
-exit;
+ajaxDone('Vision, mission and core values saved.', app_url('masters/company_vision/index.php'));
+redirectWithToast(app_url('masters/company_vision/index.php'), 'Vision, mission and core values saved.');

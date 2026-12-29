@@ -112,11 +112,14 @@ if (isset($_GET['msg'])) {
                                     <i class="fa-solid fa-pen"></i>
                                 </a>
                                 <?php if ((int) $u['id'] !== (int) ($_SESSION['user_id'] ?? 0)): ?>
-                                <a href="<?php echo app_url('users/delete.php?id=' . (int) $u['id']); ?>"
-                                   class="btn-sm btn-danger"
-                                   onclick="return confirm('Delete this user?');" title="Delete">
+                                <button type="button"
+                                   class="btn-sm btn-danger js-ajax-delete"
+                                   data-url="<?php echo app_url('users/delete.php'); ?>"
+                                   data-id="<?php echo (int) $u['id']; ?>"
+                                   data-message="Delete this user?"
+                                   title="Delete">
                                     <i class="fa-solid fa-trash"></i>
-                                </a>
+                                </button>
                                 <?php endif; ?>
                             </td>
                         </tr>

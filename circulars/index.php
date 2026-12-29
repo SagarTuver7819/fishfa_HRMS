@@ -191,7 +191,7 @@ if (isset($_GET['msg'])) {
                             </a>
                             <?php endif; ?>
                             <?php if ($canDeleteCircular): ?>
-                            <a class="action-btn delete btn-delete" title="Delete"
+                            <a class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" title="Delete"
                                href="<?php echo app_url('circulars/delete.php?id=' . (int) $r['id']); ?>"
                                data-name="<?php echo htmlspecialchars($r['title']); ?>">
                                 <i class="fa-solid fa-trash"></i>
@@ -206,12 +206,4 @@ if (isset($_GET['msg'])) {
         </div>
     </div>
 </main>
-<?php if ($toast): ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-<script>
-toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right' };
-toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-</script>
-<?php endif; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

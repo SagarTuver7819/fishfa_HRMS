@@ -111,7 +111,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </form>
 
-        <form method="POST" action="<?php echo app_url('payroll/jobwork_save.php'); ?>" class="employee-form">
+        <form method="POST" action="<?php echo app_url('payroll/jobwork_save.php'); ?>" class="employee-form js-ajax-form" data-reload="1">
             <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
             <div class="form-grid form-grid-3">
                 <div class="form-group">
@@ -209,7 +209,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <i class="fa-solid fa-pen"></i>
                                 </a>
                             <?php elseif (!$isOps && !empty($row['id'])): ?>
-                                <a class="action-btn delete btn-delete" data-name="this entry"
+                                <a class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="this entry"
                                    href="<?php echo app_url('payroll/jobwork_delete.php?id=' . (int) $row['id'] . '&department_id=' . $deptId); ?>">
                                     <i class="fa-solid fa-trash"></i>
                                 </a>

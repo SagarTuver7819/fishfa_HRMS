@@ -2,6 +2,9 @@
 require_once __DIR__ . '/../_bootstrap.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('contractor/grades/index.php'));
     exit;
 }
@@ -9,7 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 $id = (int) ($_POST['id'] ?? 0);
 $name = trim($_POST['grade_name'] ?? '');
 if ($name === '') {
-    die('Grade name is required. <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Grade name is required. <a href="javascript:history.back()">Go Back</a>');
 }
 
 $conn = getDBConnection();
@@ -26,7 +29,7 @@ $error = $stmt->error;
 $stmt->close();
 $conn->close();
 if (!$ok) {
-    die('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
+    ajaxStop('Save failed: ' . htmlspecialchars($error) . ' <a href="javascript:history.back()">Go Back</a>');
 }
-header('Location: ' . app_url('contractor/grades/index.php?msg=' . ($id > 0 ? 'updated' : 'added')));
-exit;
+ajaxDone($id > 0 ? 'Grade updated.' : 'Grade added.', app_url('contractor/grades/index.php'));
+redirectWithToast(app_url('contractor/grades/index.php'), $id > 0 ? 'Grade updated.' : 'Grade added.');

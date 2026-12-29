@@ -11,11 +11,17 @@ require_once __DIR__ . '/../includes/recruitment_helper.php';
 
 requireLogin();
 if (!isAdmin() && !isHR() && !(function_exists('isStaffUser') && isStaffUser()) && !canAccess('recruitment', 'edit')) {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'You cannot save this follow-up.'], 403);
+    }
     header('Location: ' . app_url('dashboard.php'));
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('recruitment/interviews.php'));
     exit;
 }
@@ -29,11 +35,11 @@ $res = saveRecruitmentFollowup($id, [
 ], (int) ($_SESSION['user_id'] ?? 0));
 
 if (empty($res['ok'])) {
-    header('Location: ' . app_url(
-        'recruitment/interview.php?id=' . $id . '&msg=error&err=' . urlencode($res['error'] ?? 'Save failed')
-    ));
-    exit;
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => (string) ($res['error'] ?? 'Save failed')]);
+    }
+    redirectWithToast(app_url('recruitment/interview.php?id=' . $id), (string) ($res['error'] ?? 'Save failed'), 'error');
 }
 
-header('Location: ' . app_url('recruitment/interview.php?id=' . $id . '&msg=followup'));
-exit;
+ajaxDone('Follow-up call saved.');
+redirectWithToast(app_url('recruitment/interview.php?id=' . $id), 'Follow-up call saved.');

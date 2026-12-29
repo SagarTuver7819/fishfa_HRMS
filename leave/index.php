@@ -49,7 +49,7 @@ if ($selfOnly && $sessionEmpId > 0) {
     $headed = array_map('intval', $_SESSION['headed_department_ids'] ?? []);
     if ($deptId > 0) {
         if (!in_array($deptId, $headed, true)) {
-            header('Location: ' . app_url('hr/dashboard.php') . '?msg=denied');
+            redirectWithToast(app_url('hr/dashboard.php'), 'Access denied.', 'error');
             exit;
         }
         $rows = fetchLeaveRequests($deptId, $status, $year);
@@ -60,7 +60,7 @@ if ($selfOnly && $sessionEmpId > 0) {
     $allowed = allowedDepartmentsFor('leave', 'view');
     if (is_array($allowed) && $allowed !== []) {
         if ($deptId > 0 && !in_array($deptId, $allowed, true)) {
-            header('Location: ' . app_url('hr/dashboard.php') . '?msg=denied');
+            redirectWithToast(app_url('hr/dashboard.php'), 'Access denied.', 'error');
             exit;
         }
         if ($deptId > 0) {
@@ -423,12 +423,4 @@ $canAddLeave = canAccess('leave', 'add', $deptId);
     </div>
     <?php endif; ?>
 </main>
-<?php if ($toast): ?>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
-<script>
-toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right' };
-toastr.<?php echo $toastType === 'error' ? 'error' : 'success'; ?>('<?php echo addslashes($toast); ?>');
-</script>
-<?php endif; ?>
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>

@@ -17,13 +17,11 @@ if (!$result['ok']) {
     if ($wantsJson) {
         jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Revoke failed.')]);
     }
-    header('Location: ' . app_url('roles/assign.php?msg=error&err=' . rawurlencode($result['error'] ?? 'Revoke failed.')));
-    exit;
+    redirectWithToast(app_url('roles/assign.php'), (string) ($result['error'] ?? 'Revoke failed.'), 'error');
 }
 
 if ($wantsJson) {
     jsonResponse(['ok' => true, 'message' => 'Employee portal login removed.']);
 }
 
-header('Location: ' . app_url('roles/assign.php?msg=revoked'));
-exit;
+redirectWithToast(app_url('roles/assign.php'), 'Employee portal login removed.');

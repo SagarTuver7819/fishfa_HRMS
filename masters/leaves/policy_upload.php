@@ -22,35 +22,35 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 if (empty($_FILES['policy_pdf']) || !is_array($_FILES['policy_pdf'])) {
-    header('Location: ' . $redirect . '&msg=policy_error&err=' . rawurlencode('No file selected.'));
+    redirectWithToast($redirect, 'No file selected.', 'error');
     exit;
 }
 
 $file = $_FILES['policy_pdf'];
 if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-    header('Location: ' . $redirect . '&msg=policy_error&err=' . rawurlencode('Upload failed.'));
+    redirectWithToast($redirect, 'Upload failed.', 'error');
     exit;
 }
 
 $ext = strtolower(pathinfo((string) ($file['name'] ?? ''), PATHINFO_EXTENSION));
 if ($ext !== 'pdf') {
-    header('Location: ' . $redirect . '&msg=policy_error&err=' . rawurlencode('Only PDF files are allowed.'));
+    redirectWithToast($redirect, 'Only PDF files are allowed.', 'error');
     exit;
 }
 
 $finfo = new finfo(FILEINFO_MIME_TYPE);
 $mime = $finfo->file($file['tmp_name']);
 if ($mime !== 'application/pdf' && $mime !== 'application/octet-stream') {
-    header('Location: ' . $redirect . '&msg=policy_error&err=' . rawurlencode('Invalid PDF file.'));
+    redirectWithToast($redirect, 'Invalid PDF file.', 'error');
     exit;
 }
 
 leavePolicyEnsureDir();
 $dest = leavePolicyAbsolutePath();
 if (!move_uploaded_file($file['tmp_name'], $dest)) {
-    header('Location: ' . $redirect . '&msg=policy_error&err=' . rawurlencode('Could not save PDF.'));
+    redirectWithToast($redirect, 'Could not save PDF.', 'error');
     exit;
 }
 
-header('Location: ' . $redirect . '&msg=policy_uploaded');
+redirectWithToast($redirect, 'Leave policy PDF uploaded.');
 exit;

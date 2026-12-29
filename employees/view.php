@@ -32,7 +32,7 @@ $isOwnProfile = $sessionEmpId > 0 && $sessionEmpId === $id;
 
 // Office Staff may only open their own profile
 if (isOfficeStaffRole() && !$isOwnProfile) {
-    header('Location: ' . app_url('employees/view.php?id=' . $sessionEmpId . '&msg=denied'));
+    redirectWithToast(app_url('employees/view.php?id=' . $sessionEmpId), 'Access denied.', 'error');
     exit;
 }
 
@@ -125,6 +125,7 @@ $conn->close();
 
 require_once __DIR__ . '/../includes/header.php';
 
+$skipFooterToast = true;
 $toastMsg = '';
 $toastType = 'success';
 if (isset($_GET['msg'])) {

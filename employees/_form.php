@@ -249,7 +249,7 @@ $ob = empField($employee, 'overtime_benefits', 'No');
     </div>
 
     <div class="form-page-card emp-join-card">
-        <form method="POST" action="<?php echo app_url('employees/save.php'); ?>" class="employee-form" id="employeeForm" autocomplete="off" enctype="multipart/form-data">
+        <form method="POST" action="<?php echo app_url('employees/save.php'); ?>" class="employee-form js-ajax-form" id="employeeForm" autocomplete="off" enctype="multipart/form-data">
             <input type="hidden" name="id" value="<?php echo (int) $empId; ?>">
             <?php if ($fromContractor): ?>
                 <input type="hidden" name="from" value="contractor">

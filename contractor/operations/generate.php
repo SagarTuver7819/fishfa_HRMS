@@ -95,5 +95,5 @@ if (!$have) {
 }
 
 $conn->close();
-header('Location: ' . app_url('contractor/operations/index.php?msg=generated'));
+redirectWithToast(app_url('contractor/operations/index.php'), 'Salary generated.');
 exit;

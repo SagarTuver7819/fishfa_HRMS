@@ -10,7 +10,11 @@
             timeOut: 3500
         };
         if (window.EMP_TOAST_MSG) {
-            toastr.success(window.EMP_TOAST_MSG);
+            if (window.EMP_TOAST_TYPE === 'error') {
+                toastr.error(window.EMP_TOAST_MSG);
+            } else {
+                toastr.success(window.EMP_TOAST_MSG);
+            }
         }
     }
 

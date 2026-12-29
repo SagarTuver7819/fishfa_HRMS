@@ -402,7 +402,7 @@ function requireDepartmentHeadsManager()
         jsonResponse(['ok' => false, 'error' => 'You cannot manage department heads.'], 403);
     }
     require_once __DIR__ . '/../config/app.php';
-    header('Location: ' . app_url('employee/dashboard.php?msg=denied'));
+    redirectWithToast(app_url('employee/dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 

@@ -219,7 +219,7 @@ $qsBase = http_build_query(array_filter([
                                 <a href="<?php echo htmlspecialchars($viewUrl); ?>" class="action-btn edit" title="View"><i class="fa-solid fa-eye"></i></a>
                                 <a href="<?php echo htmlspecialchars($ivUrl); ?>" class="action-btn edit" title="Interview"><i class="fa-solid fa-clipboard-user"></i></a>
                                 <?php if ($canDeleteApp): ?>
-                                <a href="<?php echo app_url('recruitment/delete.php?id=' . (int) $r['id']); ?>" class="action-btn delete btn-delete" title="Delete"
+                                <a href="<?php echo app_url('recruitment/delete.php?id=' . (int) $r['id']); ?>" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-reload="1" title="Delete"
                                    data-name="<?php echo htmlspecialchars($r['application_no'] . ' · ' . $r['full_name']); ?>"><i class="fa-solid fa-trash"></i></a>
                                 <?php endif; ?>
                             </td>
@@ -281,7 +281,7 @@ $qsBase = http_build_query(array_filter([
                         <a href="<?php echo htmlspecialchars($viewUrl); ?>" class="btn-secondary" title="View"><i class="fa-solid fa-eye"></i> View</a>
                         <a href="<?php echo htmlspecialchars($ivUrl); ?>" class="btn-primary" title="Interview"><i class="fa-solid fa-clipboard-user"></i></a>
                         <?php if ($canDeleteApp): ?>
-                        <a href="<?php echo app_url('recruitment/delete.php?id=' . (int) $r['id']); ?>" class="btn-ghost btn-delete rec-cand-del" title="Delete"
+                        <a href="<?php echo app_url('recruitment/delete.php?id=' . (int) $r['id']); ?>" class="btn-ghost btn-delete js-ajax-delete rec-cand-del" data-ajax="1" data-reload="1" title="Delete"
                            data-name="<?php echo htmlspecialchars($r['application_no'] . ' · ' . $r['full_name']); ?>"><i class="fa-solid fa-trash"></i></a>
                         <?php endif; ?>
                     </div>

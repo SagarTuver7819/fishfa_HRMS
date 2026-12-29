@@ -11,13 +11,13 @@ require_once __DIR__ . '/../includes/payroll_approval_helper.php';
 
 requireLogin();
 if (!isAdmin()) {
-    header('Location: ' . app_url('dashboard.php?msg=denied'));
+    redirectWithToast(app_url('dashboard.php'), 'Access denied.', 'error');
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     savePayrollApprovalSettings($_POST);
-    header('Location: ' . app_url('payroll/approval_settings.php?msg=saved'));
+    redirectWithToast(app_url('payroll/approval_settings.php'), 'Approval settings saved.');
     exit;
 }
 

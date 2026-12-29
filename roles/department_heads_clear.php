@@ -17,13 +17,11 @@ if (!$result['ok']) {
     if ($wantsJson) {
         jsonResponse(['ok' => false, 'error' => (string) ($result['error'] ?? 'Clear failed.')]);
     }
-    header('Location: ' . app_url('roles/department_heads.php?msg=error&err=' . rawurlencode($result['error'] ?? 'Clear failed.')));
-    exit;
+    redirectWithToast(app_url('roles/department_heads.php'), (string) ($result['error'] ?? 'Clear failed.'), 'error');
 }
 
 if ($wantsJson) {
     jsonResponse(['ok' => true, 'message' => 'Department head cleared.']);
 }
 
-header('Location: ' . app_url('roles/department_heads.php?msg=cleared'));
-exit;
+redirectWithToast(app_url('roles/department_heads.php'), 'Department head cleared.');

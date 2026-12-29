@@ -13,6 +13,9 @@ require_once __DIR__ . '/../includes/payroll_helper.php';
 requireLogin();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    if (requestWantsJson()) {
+        jsonResponse(['ok' => false, 'error' => 'POST required.'], 405);
+    }
     header('Location: ' . app_url('dashboard.php'));
     exit;
 }
@@ -21,7 +24,7 @@ $deptId = (int) ($_POST['department_id'] ?? 0);
 $employeeId = (int) ($_POST['employee_id'] ?? 0);
 $emp = $employeeId > 0 ? getEmployeeById($employeeId) : null;
 if (!$emp || (int) ($emp['department_id'] ?? 0) !== $deptId) {
-    die('Employee not found in this department.');
+    ajaxStop('Employee not found in this department.');
 }
 
 $payType = normalizePayType($emp['pay_type'] ?? 'Salary');
@@ -87,5 +90,5 @@ if ($payType === 'Jobwork') {
 }
 
 $conn->close();
-header('Location: ' . app_url('payroll/diary.php?department_id=' . $deptId . '&msg=saved'));
-exit;
+ajaxDone('Salary structure saved successfully.', app_url('payroll/diary.php?department_id=' . $deptId));
+redirectWithToast(app_url('payroll/diary.php?department_id=' . $deptId), 'Salary structure saved successfully.');

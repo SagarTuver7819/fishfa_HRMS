@@ -19,9 +19,7 @@ $id = (int) ($_POST['id'] ?? 0);
 $res = evWithdrawTicket($id, $empId, (int) ($_SESSION['user_id'] ?? 0));
 
 if (!empty($res['ok'])) {
-    header('Location: ' . app_url('employee/voice/index.php?msg=withdrawn'));
-    exit;
+    redirectWithToast(app_url('employee/voice/index.php'), 'Request withdrawn.');
 }
 
-header('Location: ' . app_url('employee/voice/view.php?id=' . $id . '&msg=' . rawurlencode($res['error'] ?? 'Withdraw failed')));
-exit;
+redirectWithToast(app_url('employee/voice/view.php?id=' . $id), (string) ($res['error'] ?? 'Withdraw failed'), 'error');

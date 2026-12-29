@@ -37,7 +37,7 @@ require_once __DIR__ . '/../../includes/header.php';
             <p>Employee login popup — right section content</p>
         </div>
 
-        <form method="POST" action="<?php echo app_url('masters/company_vision/save.php'); ?>" class="employee-form">
+        <form method="POST" action="<?php echo app_url('masters/company_vision/save.php'); ?>" class="employee-form js-ajax-form">
             <div class="form-group">
                 <label>Title</label>
                 <input type="text" name="title" class="form-control" required

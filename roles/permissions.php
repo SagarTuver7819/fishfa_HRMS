@@ -18,7 +18,7 @@ $roles = fetchRoles(true);
 $role = $roleId > 0 ? getRoleById($roleId) : null;
 
 if ($roleId > 0 && !$role) {
-    header('Location: ' . app_url('roles/index.php?msg=error&err=' . rawurlencode('Role not found.')));
+    redirectWithToast(app_url('roles/index.php'), 'Role not found.', 'error');
     exit;
 }
 
@@ -33,7 +33,6 @@ $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
 $extraJs = [
     'assets/js/role_permissions.js',
-    'assets/js/hrms_ajax.js',
 ];
 
 require_once __DIR__ . '/../includes/header.php';

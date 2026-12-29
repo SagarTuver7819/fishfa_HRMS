@@ -484,7 +484,7 @@ function contractorActionBtns($editUrl, $deleteUrl, $name)
 {
     return '<div class="action-links" onclick="event.stopPropagation();">'
         . '<a href="' . htmlspecialchars($editUrl) . '" class="action-btn edit" title="Edit"><i class="fa-solid fa-pen"></i></a>'
-        . '<a href="' . htmlspecialchars($deleteUrl) . '" class="action-btn delete btn-delete" data-name="'
+        . '<a href="' . htmlspecialchars($deleteUrl) . '" class="action-btn delete btn-delete js-ajax-delete" data-ajax="1" data-name="'
         . htmlspecialchars($name) . '" title="Delete"><i class="fa-solid fa-trash"></i></a>'
         . '</div>';
 }

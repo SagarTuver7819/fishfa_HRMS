@@ -34,7 +34,7 @@ $selfEmployee = null;
 if ($selfApply) {
     $selfEmployee = getEmployeeById($sessionEmpId);
     if (!$selfEmployee) {
-        header('Location: ' . app_url('leave/index.php?msg=error&err=' . rawurlencode('Employee profile not linked.')));
+        redirectWithToast(app_url('leave/index.php'), 'Employee profile not linked.', 'error');
         exit;
     }
     $deptId = (int) ($selfEmployee['department_id'] ?? 0);
@@ -47,7 +47,7 @@ if ($selfApply) {
             $deptId = $headed[0];
         }
         if ($deptId > 0 && !in_array($deptId, $headed, true)) {
-            header('Location: ' . app_url('hr/dashboard.php') . '?msg=denied');
+            redirectWithToast(app_url('hr/dashboard.php'), 'Access denied.', 'error');
             exit;
         }
     }
@@ -89,7 +89,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <form method="POST" action="<?php echo app_url('leave/save.php'); ?>" class="employee-form" enctype="multipart/form-data">
+        <form method="POST" action="<?php echo app_url('leave/save.php'); ?>" class="employee-form js-ajax-form" enctype="multipart/form-data">
             <input type="hidden" name="department_id" value="<?php echo $deptId; ?>">
             <?php if ($selfApply): ?>
                 <input type="hidden" name="employee_id" value="<?php echo $sessionEmpId; ?>">

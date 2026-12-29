@@ -16,8 +16,7 @@ if (empty($_SESSION['role_code']) && !empty($_SESSION['custom_role_id'])) {
 }
 // Office Staff → dedicated employee dashboard (not Admin workspace)
 if (function_exists('usesEmployeePortal') && usesEmployeePortal()) {
-    $q = isset($_GET['msg']) ? ('?msg=' . rawurlencode((string) $_GET['msg'])) : '';
-    header('Location: ' . app_url('employee/dashboard.php' . $q));
+    header('Location: ' . app_url('employee/dashboard.php'));
     exit;
 }
 

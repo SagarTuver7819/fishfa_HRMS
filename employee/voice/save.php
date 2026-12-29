@@ -76,7 +76,7 @@ if ($ticketId > 0) {
     if (!empty($_FILES['attachment']) && ($_FILES['attachment']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         evSaveAttachment($ticketId, $_FILES['attachment'], (int) ($_SESSION['user_id'] ?? 0));
     }
-    header('Location: ' . app_url('employee/voice/view.php?id=' . $ticketId . '&updated=1'));
+    redirectWithToast(app_url('employee/voice/view.php?id=' . $ticketId), 'Ticket updated successfully.');
     exit;
 }
 
@@ -92,5 +92,5 @@ if (!empty($_FILES['attachment']) && ($_FILES['attachment']['error'] ?? UPLOAD_E
     evSaveAttachment($ticketId, $_FILES['attachment'], (int) ($_SESSION['user_id'] ?? 0));
 }
 
-header('Location: ' . app_url('employee/voice/view.php?id=' . $ticketId . '&created=1'));
+redirectWithToast(app_url('employee/voice/view.php?id=' . $ticketId), 'Ticket submitted successfully.');
 exit;

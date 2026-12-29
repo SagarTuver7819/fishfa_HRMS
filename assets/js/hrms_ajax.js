@@ -1,8 +1,12 @@
 /**
- * AJAX form save + toaster for Roles pages
+ * Project AJAX saves, deletes, and toaster messages
  */
 (function ($) {
     'use strict';
+
+    if (window.HrmsAjax && window.HrmsAjax.bound) {
+        return;
+    }
 
     function showToast(type, message) {
         var text = message || (type === 'error' ? 'Something went wrong.' : 'Saved.');
@@ -40,8 +44,43 @@
         return fallback;
     }
 
+    function queryPayload(url) {
+        var payload = { ajax: 1 };
+        var query = String(url || '').split('?')[1] || '';
+        query.split('&').forEach(function (part) {
+            if (!part) {
+                return;
+            }
+            var bits = part.split('=');
+            var key = decodeURIComponent(bits[0] || '');
+            if (!key) {
+                return;
+            }
+            payload[key] = decodeURIComponent((bits[1] || '').replace(/\+/g, ' '));
+        });
+        return payload;
+    }
+
+    function reloadTables() {
+        if (!$.fn.DataTable) {
+            return false;
+        }
+        var reloaded = false;
+        $('table').each(function () {
+            if ($.fn.DataTable.isDataTable(this)) {
+                $(this).DataTable().ajax.reload(null, false);
+                reloaded = true;
+            }
+        });
+        return reloaded;
+    }
+
     function postForm(form) {
         var $form = $(form);
+        if ($form.data('hrmsSaving')) {
+            return;
+        }
+        $form.data('hrmsSaving', 1);
         var $btn = $form.find('[type="submit"]');
         var original = $btn.html();
         $btn.prop('disabled', true);
@@ -72,13 +111,16 @@
                     }, 900);
                     return;
                 }
+                $form.data('hrmsSaving', 0);
                 $btn.prop('disabled', false).html(original);
                 return;
             }
             showToast('error', (res && res.error) ? res.error : 'Save failed.');
+            $form.data('hrmsSaving', 0);
             $btn.prop('disabled', false).html(original);
         }).fail(function (xhr) {
             showToast('error', errorMessage(xhr, 'Save failed.'));
+            $form.data('hrmsSaving', 0);
             $btn.prop('disabled', false).html(original);
         });
     }
@@ -92,64 +134,80 @@
         });
     }
 
+    function deleteRecord(btn) {
+        var $btn = $(btn);
+        var url = $btn.attr('data-url') || $btn.attr('href');
+        if (!url) {
+            return;
+        }
+        var payload = queryPayload(url);
+        if ($btn.attr('data-id')) {
+            payload.id = $btn.attr('data-id');
+        }
+        $btn.prop('disabled', true);
+        $.ajax({
+            url: url.split('?')[0],
+            method: 'POST',
+            data: payload,
+            dataType: 'json',
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            }
+        }).done(function (res) {
+            if (res && res.ok) {
+                showToast('success', res.message || 'Deleted.');
+                if ($btn.attr('data-reload') === '1') {
+                    window.setTimeout(function () {
+                        window.location.reload();
+                    }, 900);
+                    return;
+                }
+                if (reloadTables()) {
+                    return;
+                }
+                var $table = $btn.closest('table');
+                $btn.closest('tr').remove();
+                if ($table.length) {
+                    renumberRows($table);
+                    if (!$table.find('tbody tr').length) {
+                        var cols = $table.find('thead th').length || 1;
+                        $table.find('tbody').html(
+                            '<tr><td colspan="' + cols + '" class="text-muted" style="text-align:center;padding:28px;">No records found.</td></tr>'
+                        );
+                    }
+                }
+                return;
+            }
+            $btn.prop('disabled', false);
+            showToast('error', (res && res.error) ? res.error : 'Delete failed.');
+        }).fail(function (xhr) {
+            $btn.prop('disabled', false);
+            showToast('error', errorMessage(xhr, 'Delete failed.'));
+        });
+    }
+
+    window.HrmsAjax = {
+        bound: true,
+        toast: showToast,
+        deleteRecord: deleteRecord
+    };
+
     $(document).on('submit', 'form.js-ajax-form', function (e) {
         e.preventDefault();
         postForm(this);
     });
 
     $(document).on('click', '.js-ajax-delete', function (e) {
-        e.preventDefault();
-        var $btn = $(this);
-        var url = $btn.attr('data-url');
-        var id = $btn.attr('data-id');
-        var message = $btn.attr('data-message') || 'Delete this record?';
-        if (!url) {
+        if ($(this).hasClass('btn-delete')) {
             return;
         }
-
+        e.preventDefault();
+        var btn = this;
+        var message = $(btn).attr('data-message') || 'Delete this record?';
         var run = function () {
-            $btn.prop('disabled', true);
-            $.ajax({
-                url: url,
-                method: 'POST',
-                data: { id: id, ajax: 1 },
-                dataType: 'json',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json'
-                }
-            }).done(function (res) {
-                if (res && res.ok) {
-                    if ($btn.attr('data-reload') === '1') {
-                        showToast('success', res.message || 'Deleted.');
-                        window.setTimeout(function () {
-                            window.location.reload();
-                        }, 900);
-                        return;
-                    }
-                    var $table = $btn.closest('table');
-                    var $row = $btn.closest('tr');
-                    $row.remove();
-                    if ($table.length) {
-                        renumberRows($table);
-                        if (!$table.find('tbody tr').length) {
-                            var cols = $table.find('thead th').length || 1;
-                            $table.find('tbody').html(
-                                '<tr><td colspan="' + cols + '" class="text-muted" style="text-align:center;padding:28px;">No records found.</td></tr>'
-                            );
-                        }
-                    }
-                    showToast('success', res.message || 'Deleted.');
-                    return;
-                }
-                $btn.prop('disabled', false);
-                showToast('error', (res && res.error) ? res.error : 'Delete failed.');
-            }).fail(function (xhr) {
-                $btn.prop('disabled', false);
-                showToast('error', errorMessage(xhr, 'Delete failed.'));
-            });
+            deleteRecord(btn);
         };
-
         if (window.ConfirmDelete && typeof window.ConfirmDelete.ask === 'function') {
             window.ConfirmDelete.ask(message, run, { title: 'Are you sure?', yesLabel: 'Yes, Delete' });
             return;

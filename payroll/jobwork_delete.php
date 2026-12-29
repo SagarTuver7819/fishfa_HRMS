@@ -5,8 +5,8 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/payroll_helper.php';
 
 requireLogin();
-$id = (int) ($_GET['id'] ?? 0);
-$deptId = (int) ($_GET['department_id'] ?? 0);
+$id = requestRecordId();
+$deptId = (int) ($_POST['department_id'] ?? $_GET['department_id'] ?? 0);
 if ($id > 0) {
     $conn = getDBConnection();
     ensurePayrollTables($conn);
@@ -16,5 +16,5 @@ if ($id > 0) {
     $stmt->close();
     $conn->close();
 }
-header('Location: ' . app_url('payroll/jobwork.php?department_id=' . $deptId . '&msg=deleted'));
-exit;
+ajaxDone('Jobwork entry deleted.');
+redirectWithToast(app_url('payroll/jobwork.php?department_id=' . $deptId), 'Jobwork entry deleted.');
