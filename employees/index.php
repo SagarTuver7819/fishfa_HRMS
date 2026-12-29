@@ -149,9 +149,11 @@ while ($fq && ($fr = $fq->fetch_assoc())) {
                 <a href="<?php echo app_url('roles/bulk_employee_logins.php'); ?>" class="btn-secondary">
                     <i class="fa-solid fa-key"></i> Employee Logins
                 </a>
+                <?php /*
                 <a href="<?php echo app_url('employees/sync_reference.php'); ?>" class="btn-secondary">
                     <i class="fa-solid fa-cloud-arrow-down"></i> Sync from Reference
                 </a>
+                */ ?>
             <?php endif; ?>
             <button type="button" id="empFilterToggle" class="btn-secondary emp-filter-toggle" aria-expanded="false" aria-controls="empFilterForm">
                 <i class="fa-solid fa-filter"></i> Filter
