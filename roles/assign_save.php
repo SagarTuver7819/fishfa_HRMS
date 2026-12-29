@@ -76,8 +76,7 @@ if (!$result['ok']) {
 }
 
 $roleId = (int) $data['custom_role_id'];
-$msg = !empty($result['updated']) ? 'updated' : 'assigned';
-$message = $msg === 'updated' ? 'Existing login updated with new role.' : 'Role & employee login saved.';
+$message = !empty($result['updated']) ? 'Existing login updated with new role.' : 'Role & employee login saved.';
 $redirect = app_url('roles/assign.php?role_id=' . $roleId);
 
 if ($wantsJson) {

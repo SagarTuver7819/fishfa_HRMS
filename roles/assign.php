@@ -15,6 +15,25 @@ requireAdmin();
 ensureRoleTables();
 ensureDepartmentHeadTables();
 
+if (isset($_GET['msg'])) {
+    $map = [
+        'assigned' => 'Role & employee login saved.',
+        'updated' => 'Existing login updated with new role.',
+        'revoked' => 'Employee portal login removed.',
+        'error' => (string) ($_GET['err'] ?? 'Something went wrong.'),
+    ];
+    $toastMsg = $map[$_GET['msg']] ?? '';
+    $toastType = $_GET['msg'] === 'error' ? 'error' : 'success';
+    $params = $_GET;
+    unset($params['msg'], $params['err']);
+    $cleanUrl = app_url('roles/assign.php' . ($params ? ('?' . http_build_query($params)) : ''));
+    if ($toastMsg !== '') {
+        redirectWithToast($cleanUrl, $toastMsg, $toastType);
+    }
+    header('Location: ' . $cleanUrl);
+    exit;
+}
+
 $roleId = (int) ($_GET['role_id'] ?? 0);
 $editId = (int) ($_GET['id'] ?? 0);
 $preselectEmpId = (int) ($_GET['employee_id'] ?? 0);
@@ -95,21 +114,6 @@ $extraJs = [
 ];
 
 require_once __DIR__ . '/../includes/header.php';
-
-$toast = '';
-$toastType = 'success';
-if (isset($_GET['msg'])) {
-    $map = [
-        'assigned' => 'Role & employee login saved.',
-        'updated' => 'Existing login updated with new role.',
-        'revoked' => 'Employee portal login removed.',
-        'error' => (string) ($_GET['err'] ?? 'Something went wrong.'),
-    ];
-    $toast = $map[$_GET['msg']] ?? '';
-    if ($_GET['msg'] === 'error') {
-        $toastType = 'error';
-    }
-}
 ?>
 
 <main class="dashboard-main">
