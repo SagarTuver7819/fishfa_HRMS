@@ -32,7 +32,10 @@ $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'roles';
 $extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css'];
-$extraJs = ['assets/js/role_permissions.js'];
+$extraJs = [
+    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
+    'assets/js/role_permissions.js',
+];
 
 require_once __DIR__ . '/../includes/header.php';
 

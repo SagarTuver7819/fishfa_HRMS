@@ -18,6 +18,7 @@ $useSidebar = true;
 $sidebarMode = 'workspace';
 $sidebarActive = 'staff_users';
 $extraCss = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css'];
+$extraJs = ['https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js'];
 
 require_once __DIR__ . '/../includes/header.php';
 

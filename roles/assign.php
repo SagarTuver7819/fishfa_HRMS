@@ -92,7 +92,11 @@ $sidebarActive = 'roles';
 $extraCss = [
     'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css',
 ];
-$extraJs = ['assets/js/case_force.js', 'assets/js/role_assign.js'];
+$extraJs = [
+    'https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js',
+    'assets/js/case_force.js',
+    'assets/js/role_assign.js',
+];
 
 require_once __DIR__ . '/../includes/header.php';
 
