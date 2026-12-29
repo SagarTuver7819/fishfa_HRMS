@@ -1659,6 +1659,21 @@ textarea.is-synced-addr {
     padding-bottom: 12px;
     border-bottom: 1px solid #eef1f5;
 }
+.assign-login-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 16px;
+    flex-wrap: wrap;
+}
+.assign-login-search {
+    flex: 0 1 280px;
+    width: 280px;
+    max-width: 100%;
+}
+.assign-login-search .form-control {
+    height: 40px;
+}
 
 .form-page-header.emp-form-header {
     display: flex;

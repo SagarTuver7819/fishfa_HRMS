@@ -76,7 +76,30 @@
         }
     }
 
+    function filterAssignedLogins() {
+        var $input = $('#assignLoginSearch');
+        var $rows = $('#assignLoginTable tbody tr.assign-login-row');
+        if (!$input.length || !$rows.length) {
+            return;
+        }
+        var term = String($input.val() || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        var shown = 0;
+        $rows.each(function () {
+            var hay = String($(this).attr('data-search') || '');
+            var match = term === '' || hay.indexOf(term) !== -1;
+            $(this).toggle(match);
+            if (match) {
+                shown += 1;
+                $(this).find('.assign-login-sr').text(shown);
+            }
+        });
+        $('#assignLoginCount').text(shown);
+        $('#assignLoginNoMatch').prop('hidden', shown !== 0);
+    }
+
     $(function () {
+        $('#assignLoginSearch').on('input', filterAssignedLogins);
+
         if (!$('#roleAssignForm').length) {
             return;
         }

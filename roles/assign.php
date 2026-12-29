@@ -271,17 +271,21 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="form-page-card" style="margin-top:14px;">
-        <div class="form-page-header" style="margin-bottom:10px;">
-            <h2 style="font-size:1.1rem;margin:0;">Assigned Employee Logins</h2>
-            <p class="text-muted" style="margin:4px 0 0;">
-                All portal logins · Edit to change role · Revoke to remove login
-                <?php if ($selRole > 0): ?>
-                    · Filter tip: list shows all roles (<?php echo count($assignments); ?> total)
-                <?php endif; ?>
-            </p>
+        <div class="form-page-header assign-login-head" style="margin-bottom:10px;">
+            <div>
+                <h2 style="font-size:1.1rem;margin:0;">Assigned Employee Logins</h2>
+                <p class="text-muted" style="margin:4px 0 0;">
+                    All portal logins · Edit to change role · Revoke to remove login
+                    · <span id="assignLoginCount"><?php echo count($assignments); ?></span> total
+                </p>
+            </div>
+            <div class="assign-login-search emp-filter-search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="search" id="assignLoginSearch" class="form-control" placeholder="Search name, code, username, role…" autocomplete="off">
+            </div>
         </div>
         <div class="table-wrap">
-            <table class="data-table">
+            <table class="data-table" id="assignLoginTable">
                 <thead>
                     <tr>
                         <th>Sr</th>
@@ -298,15 +302,27 @@ require_once __DIR__ . '/../includes/header.php';
                 </thead>
                 <tbody>
                 <?php if (empty($assignments)): ?>
-                    <tr>
+                    <tr class="assign-login-empty">
                         <td colspan="10" class="text-muted" style="text-align:center;padding:24px;">
                             No employee logins assigned yet.
                         </td>
                     </tr>
                 <?php else: ?>
                     <?php foreach ($assignments as $i => $a): ?>
-                        <tr>
-                            <td><?php echo $i + 1; ?></td>
+                        <?php
+                        $searchBlob = strtolower(trim(implode(' ', [
+                            (string) ($a['employee_name'] ?? $a['full_name'] ?? ''),
+                            (string) ($a['employee_code'] ?? ''),
+                            (string) ($a['username'] ?? ''),
+                            (string) ($a['password'] ?? ''),
+                            (string) ($a['role_name'] ?? ''),
+                            (string) ($a['department_name'] ?? ''),
+                            !empty($a['own_unit_only']) ? (string) ($a['unit_name'] ?? 'No unit') : 'All units',
+                            ((int) ($a['status'] ?? 0) === 1) ? 'active' : 'inactive',
+                        ])));
+                        ?>
+                        <tr class="assign-login-row" data-search="<?php echo htmlspecialchars($searchBlob); ?>">
+                            <td class="assign-login-sr"><?php echo $i + 1; ?></td>
                             <td><strong><?php echo htmlspecialchars($a['employee_name'] ?? $a['full_name'] ?? '—'); ?></strong></td>
                             <td><?php echo htmlspecialchars($a['employee_code'] ?? '—'); ?></td>
                             <td><code><?php echo htmlspecialchars($a['username']); ?></code></td>
@@ -337,6 +353,11 @@ require_once __DIR__ . '/../includes/header.php';
                             </td>
                         </tr>
                     <?php endforeach; ?>
+                    <tr class="assign-login-empty" id="assignLoginNoMatch" hidden>
+                        <td colspan="10" class="text-muted" style="text-align:center;padding:24px;">
+                            No matching login found.
+                        </td>
+                    </tr>
                 <?php endif; ?>
                 </tbody>
             </table>
